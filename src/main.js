@@ -34,20 +34,20 @@ const engine = new GameEngine({ canvas, gameState, ui, level });
 ui.setPauseHandler(() => gameState.togglePause());
 ui.setStartHandler((levelId) => gameState.start(levelId));
 controls.setWorldClickHandler((position) => {
-  const relayId = gameState.selectRelayAt(position.x, position.y);
+  const laneId = gameState.selectLaneAt(position.x, position.y);
 
-  if (!relayId) {
+  if (!laneId) {
     return false;
   }
 
-  ui.selectRelay(relayId, true);
+  ui.selectLane(laneId, true);
   return true;
 });
 controls.setRelayActionHandler(({ action, steps }) => {
   if (action === "adjust") {
-    relayChronograph.adjustSelectedPhase(steps);
+    relayChronograph.adjustSelectedLane(steps);
   } else {
-    relayChronograph.cycleSelectedRelay(steps);
+    relayChronograph.cycleSelectedLane(steps);
   }
 
   ui.refreshChronographPanel();

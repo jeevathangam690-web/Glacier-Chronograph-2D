@@ -52,7 +52,7 @@ export class GameStateManager {
     this.relayChronograph.update(deltaTime);
   }
 
-  selectRelayAt(x, y) {
+  selectLaneAt(x, y) {
     const nodes = this.level.getRelayNodes(
       this.width,
       this.height,
@@ -65,7 +65,7 @@ export class GameStateManager {
       return null;
     }
 
-    return this.relayChronograph.selectRelay(selectedNode.id);
+    return this.relayChronograph.selectLane(selectedNode.laneId);
   }
 
   resize(width, height) {

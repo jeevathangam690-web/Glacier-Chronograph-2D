@@ -1,16 +1,55 @@
-const DEFAULT_RELAYS = [
-  { id: "north", name: "North relay", phaseOffsetDegrees: -60 },
-  { id: "east", name: "East relay", phaseOffsetDegrees: 120 },
-  { id: "south", name: "South relay", phaseOffsetDegrees: -150 },
+import { ChronographLane } from "./relayLane.js";
+
+const DEFAULT_LANES = [
+  {
+    id: "north",
+    name: "North lane",
+    phaseOffsetDegrees: -60,
+    bridgeId: "western-crossing",
+    targets: [{
+      id: "north-relay",
+      name: "North relay",
+      position: { x: 0.34, y: 0.47 },
+    }],
+  },
+  {
+    id: "east",
+    name: "East lane",
+    phaseOffsetDegrees: 120,
+    bridgeId: "eastern-crossing",
+    targets: [{
+      id: "east-relay",
+      name: "East relay",
+      position: { x: 0.71, y: 0.47 },
+    }],
+  },
+  {
+    id: "south",
+    name: "South lane",
+    phaseOffsetDegrees: -150,
+    bridgeId: "upper-crossing",
+    targets: [{
+      id: "south-relay",
+      name: "South relay",
+      position: { x: 0.64, y: 0.31 },
+    }],
+  },
+];
+
+const DEFAULT_TARGET_POSITIONS = [
+  { x: 0.34, y: 0.47 },
+  { x: 0.71, y: 0.47 },
+  { x: 0.64, y: 0.31 },
 ];
 
 export class RelayChronograph {
   constructor(configuration = {}) {
     this.elapsedSeconds = 0;
     this.lastResult = null;
-    this.relays = [];
-    this.requiredRelayIds = [];
-    this.selectedRelayId = null;
+    this.lanes = [];
+    this.targetLaneIds = new Map();
+    this.requiredLaneIds = [];
+    this.selectedLaneId = null;
     this.bridgeActivationRequested = false;
     this.bridgeActivationProgress = 0;
     this.configure(configuration);
@@ -20,7 +59,9 @@ export class RelayChronograph {
     beatPeriodSeconds = 1,
     toleranceDegrees = 15,
     stepDegrees = 15,
-    relays = DEFAULT_RELAYS,
+    lanes,
+    relays,
+    requiredLaneIds,
     requiredRelayIds,
   } = {}) {
     if (!Number.isFinite(beatPeriodSeconds) || beatPeriodSeconds <= 0) {
@@ -31,72 +72,107 @@ export class RelayChronograph {
       throw new RangeError("Phase step must be greater than 0 and no more than 180 degrees.");
     }
 
-    if (!Array.isArray(relays) || relays.length === 0) {
-      throw new TypeError("A relay configuration must contain at least one relay.");
-    }
-
-    const relayIds = new Set();
-    const defaultPositions = [
-      { x: 0.34, y: 0.47 },
-      { x: 0.71, y: 0.47 },
-      { x: 0.64, y: 0.31 },
-    ];
-    const configuredRelays = relays.map((relay, index) => {
-      if (!relay.id || !relay.name || !Number.isFinite(relay.phaseOffsetDegrees)) {
-        throw new TypeError("Each relay needs an id, name, and finite phase offset.");
-      }
-
-      if (relayIds.has(relay.id)) {
-        throw new RangeError(`Relay ids must be unique: ${relay.id}`);
-      }
-
-      const position = relay.position || defaultPositions[index % defaultPositions.length];
-
-      if (
-        !position ||
-        !Number.isFinite(position.x) ||
-        !Number.isFinite(position.y) ||
-        position.x < 0 ||
-        position.x > 1 ||
-        position.y < 0 ||
-        position.y > 1
-      ) {
-        throw new RangeError(`Relay ${relay.id} must have a normalized map position.`);
-      }
-
-      relayIds.add(relay.id);
-
-      return {
-        id: relay.id,
-        name: relay.name,
-        phaseOffsetDegrees: this.normalizeSignedAngle(relay.phaseOffsetDegrees),
-        position: { x: position.x, y: position.y },
-      };
-    });
-    const requiredIds = requiredRelayIds ? [...requiredRelayIds] : [...relayIds];
-
-    if (
-      requiredIds.length === 0 ||
-      requiredIds.some((id) => !relayIds.has(id)) ||
-      new Set(requiredIds).size !== requiredIds.length
-    ) {
-      throw new RangeError("Required relay ids must be unique and present in the configuration.");
-    }
-
     if (!Number.isFinite(toleranceDegrees) || toleranceDegrees < 0 || toleranceDegrees > 180) {
       throw new RangeError("Synchronization tolerance must be between 0 and 180 degrees.");
     }
+
+    const configuredLanes = lanes || this.createLegacyLanes(relays || DEFAULT_LANES);
+
+    if (!Array.isArray(configuredLanes) || configuredLanes.length === 0) {
+      throw new TypeError("A chronograph configuration must contain at least one lane.");
+    }
+
+    const laneIds = new Set();
+    const targetLaneIds = new Map();
+    for (const lane of configuredLanes) {
+      if (!lane || !lane.id || laneIds.has(lane.id)) {
+        throw new RangeError(`Lane ids must be present and unique: ${lane && lane.id}`);
+      }
+
+      if (!Array.isArray(lane.targets) || lane.targets.length === 0) {
+        throw new RangeError(`Lane ${lane.id} must contain at least one relay target.`);
+      }
+
+      laneIds.add(lane.id);
+      for (const target of lane.targets) {
+        if (!target || !target.id || targetLaneIds.has(target.id)) {
+          throw new RangeError(
+            `Relay target ids must be present and unique: ${target && target.id}`,
+          );
+        }
+
+        targetLaneIds.set(target.id, lane.id);
+      }
+    }
+
+    const legacyRequiredIds = requiredRelayIds?.map((id) =>
+      targetLaneIds.get(id) || id);
+    const requiredIds = requiredLaneIds
+      ? [...requiredLaneIds]
+      : legacyRequiredIds || configuredLanes
+        .filter((lane) => lane.required !== false)
+        .map((lane) => lane.id);
+
+    if (
+      requiredIds.length === 0 ||
+      requiredIds.some((id) => !laneIds.has(id)) ||
+      new Set(requiredIds).size !== requiredIds.length
+    ) {
+      throw new RangeError("Required lane ids must be unique and present in the configuration.");
+    }
+
+    const explicitRequiredIds = requiredLaneIds !== undefined || requiredRelayIds !== undefined;
+    const requiredIdSet = new Set(requiredIds);
+    const normalizedLanes = configuredLanes.map((lane, laneIndex) => {
+      const laneRequired = explicitRequiredIds
+        ? requiredIdSet.has(lane.id)
+        : lane.required !== false;
+      const targets = lane.targets.map((target, targetIndex) => {
+        return {
+          ...target,
+          position: target.position || DEFAULT_TARGET_POSITIONS[
+            (laneIndex + targetIndex) % DEFAULT_TARGET_POSITIONS.length
+          ],
+        };
+      });
+
+      return new ChronographLane({ ...lane, required: laneRequired, targets });
+    });
 
     this.beatPeriodSeconds = beatPeriodSeconds;
     this.stepDegrees = stepDegrees;
     this.toleranceDegrees = toleranceDegrees;
     this.elapsedSeconds = 0;
     this.lastResult = null;
-    this.relays = configuredRelays;
-    this.requiredRelayIds = requiredIds;
-    this.selectedRelayId = configuredRelays[0].id;
+    this.lanes = normalizedLanes;
+    this.targetLaneIds = targetLaneIds;
+    this.requiredLaneIds = requiredIds;
+    this.selectedLaneId = normalizedLanes[0].id;
     this.bridgeActivationRequested = false;
     this.bridgeActivationProgress = 0;
+  }
+
+  createLegacyLanes(relays) {
+    if (!Array.isArray(relays) || relays.length === 0) {
+      return DEFAULT_LANES;
+    }
+
+    if (relays.every((relay) => Array.isArray(relay.targets))) {
+      return relays;
+    }
+
+    return relays.map((relay) => ({
+      id: relay.id,
+      name: relay.laneName || relay.name,
+      phaseOffsetDegrees: relay.phaseOffsetDegrees,
+      required: relay.required,
+      bridgeId: relay.bridgeId,
+      targets: [{
+        id: relay.targetId || relay.id,
+        name: relay.name,
+        position: relay.position,
+      }],
+    }));
   }
 
   update(deltaTime) {
@@ -111,47 +187,47 @@ export class RelayChronograph {
     }
   }
 
-  adjustPhase(relayId, steps) {
+  adjustLane(laneId, steps) {
     if (!Number.isInteger(steps)) {
       throw new TypeError("Phase adjustment must be a whole number of steps.");
     }
 
-    const relay = this.getRelay(relayId);
-    this.setPhaseOffset(relayId, relay.phaseOffsetDegrees + steps * this.stepDegrees);
-    return relay.phaseOffsetDegrees;
+    const lane = this.getLane(laneId);
+    this.setLaneOffset(laneId, lane.phaseOffsetDegrees + steps * this.stepDegrees);
+    return lane.phaseOffsetDegrees;
   }
 
-  adjustSelectedPhase(steps) {
-    return this.adjustPhase(this.selectedRelayId, steps);
+  adjustSelectedLane(steps) {
+    return this.adjustLane(this.selectedLaneId, steps);
   }
 
-  selectRelay(relayId) {
-    this.getRelay(relayId);
-    this.selectedRelayId = relayId;
+  selectLane(laneId) {
+    this.getLane(laneId);
+    this.selectedLaneId = laneId;
 
-    return relayId;
+    return laneId;
   }
 
-  cycleSelectedRelay(direction = 1) {
+  cycleSelectedLane(direction = 1) {
     if (!Number.isInteger(direction) || direction === 0) {
-      throw new TypeError("Relay cycle direction must be a non-zero whole number.");
+      throw new TypeError("Lane cycle direction must be a non-zero whole number.");
     }
 
-    const currentIndex = this.relays.findIndex((relay) => relay.id === this.selectedRelayId);
-    const nextIndex = (currentIndex + direction % this.relays.length + this.relays.length)
-      % this.relays.length;
-    this.selectedRelayId = this.relays[nextIndex].id;
+    const currentIndex = this.lanes.findIndex((lane) => lane.id === this.selectedLaneId);
+    const nextIndex = (currentIndex + direction % this.lanes.length + this.lanes.length)
+      % this.lanes.length;
+    this.selectedLaneId = this.lanes[nextIndex].id;
 
-    return this.selectedRelayId;
+    return this.selectedLaneId;
   }
 
-  setPhaseOffset(relayId, degrees) {
+  setLaneOffset(laneId, degrees) {
     if (!Number.isFinite(degrees)) {
-      throw new TypeError("Relay phase offset must be a finite number.");
+      throw new TypeError("Lane phase offset must be a finite number.");
     }
 
-    const relay = this.getRelay(relayId);
-    relay.phaseOffsetDegrees = this.normalizeSignedAngle(degrees);
+    const lane = this.getLane(laneId);
+    lane.phaseOffsetDegrees = this.normalizeSignedAngle(degrees);
     this.invalidateSynchronization();
   }
 
@@ -164,28 +240,32 @@ export class RelayChronograph {
     this.invalidateSynchronization();
   }
 
-  testSynchronization() {
-    const relays = this.relays.map((relay) => {
-      const errorDegrees = Math.abs(relay.phaseOffsetDegrees);
+  selectTarget(targetId) {
+    const laneId = this.targetLaneIds.get(targetId);
 
-      return {
-        id: relay.id,
-        name: relay.name,
-        phaseOffsetDegrees: relay.phaseOffsetDegrees,
-        errorDegrees,
-        required: this.requiredRelayIds.includes(relay.id),
-        synchronized: errorDegrees <= this.toleranceDegrees,
-      };
-    });
-    const requiredRelays = relays.filter((relay) => relay.required);
-    const synchronizedCount = requiredRelays.filter((relay) => relay.synchronized).length;
+    if (!laneId) {
+      throw new RangeError(`Unknown relay target: ${targetId}`);
+    }
+
+    return this.selectLane(laneId);
+  }
+
+  testSynchronization() {
+    const lanes = this.lanes.map((lane) => lane.getSnapshot(this.toleranceDegrees));
+    const requiredLanes = lanes.filter((lane) => this.requiredLaneIds.includes(lane.id));
+    const synchronizedCount = requiredLanes.filter((lane) => lane.synchronized).length;
+    const requiredTargetCount = requiredLanes.reduce(
+      (count, lane) => count + lane.targets.filter((target) => target.required).length,
+      0,
+    );
 
     this.lastResult = {
-      success: synchronizedCount === requiredRelays.length,
+      success: synchronizedCount === requiredLanes.length,
       synchronizedCount,
-      relayCount: requiredRelays.length,
+      laneCount: requiredLanes.length,
+      relayCount: requiredTargetCount,
       toleranceDegrees: this.toleranceDegrees,
-      relays,
+      lanes,
     };
 
     if (this.lastResult.success) {
@@ -204,22 +284,28 @@ export class RelayChronograph {
 
   getSnapshot() {
     const beatProgress = (this.elapsedSeconds % this.beatPeriodSeconds) / this.beatPeriodSeconds;
+    const lanes = this.lanes.map((lane) => lane.getSnapshot(this.toleranceDegrees));
+    const relays = lanes.flatMap((lane) => lane.targets.map((target) => ({
+      ...target,
+      laneName: lane.name,
+      laneRequired: lane.required,
+      laneSynchronized: lane.synchronized,
+    })));
+    const selectedLane = lanes.find((lane) => lane.id === this.selectedLaneId);
 
     return {
       beatProgress,
       beatPhaseDegrees: beatProgress * 360,
       beatCount: Math.floor(this.elapsedSeconds / this.beatPeriodSeconds),
       beatsPerMinute: 60 / this.beatPeriodSeconds,
+      stepDegrees: this.stepDegrees,
       toleranceDegrees: this.toleranceDegrees,
-      selectedRelayId: this.selectedRelayId,
+      selectedLaneId: this.selectedLaneId,
+      selectedRelayId: selectedLane?.targets[0]?.id || null,
       bridgeActivationProgress: this.bridgeActivationProgress,
       bridgeActive: this.isBridgeActive(),
-      relays: this.relays.map((relay) => ({
-        ...relay,
-        phaseDegrees: this.normalizePositiveAngle(relay.phaseOffsetDegrees),
-        required: this.requiredRelayIds.includes(relay.id),
-        synchronized: Math.abs(relay.phaseOffsetDegrees) <= this.toleranceDegrees,
-      })),
+      lanes,
+      relays,
       lastResult: this.getLastResult(),
     };
   }
@@ -231,18 +317,34 @@ export class RelayChronograph {
 
     return {
       ...this.lastResult,
-      relays: this.lastResult.relays.map((relay) => ({ ...relay })),
+      lanes: this.lastResult.lanes.map((lane) => ({
+        ...lane,
+        targets: lane.targets.map((target) => ({
+          ...target,
+          position: { ...target.position },
+        })),
+      })),
     };
   }
 
-  getRelay(relayId) {
-    const relay = this.relays.find((item) => item.id === relayId);
+  getLane(laneId) {
+    const lane = this.lanes.find((item) => item.id === laneId);
 
-    if (!relay) {
-      throw new RangeError(`Unknown relay: ${relayId}`);
+    if (!lane) {
+      throw new RangeError(`Unknown lane: ${laneId}`);
     }
 
-    return relay;
+    return lane;
+  }
+
+  getLaneForTarget(targetId) {
+    const laneId = this.targetLaneIds.get(targetId);
+
+    if (!laneId) {
+      throw new RangeError(`Unknown relay target: ${targetId}`);
+    }
+
+    return this.getLane(laneId);
   }
 
   isBridgeActive() {
@@ -257,9 +359,5 @@ export class RelayChronograph {
 
   normalizeSignedAngle(degrees) {
     return ((degrees + 180) % 360 + 360) % 360 - 180;
-  }
-
-  normalizePositiveAngle(degrees) {
-    return ((degrees % 360) + 360) % 360;
   }
 }

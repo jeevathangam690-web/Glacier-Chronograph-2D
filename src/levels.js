@@ -25,6 +25,7 @@ export class GlacierLevel {
     const fissureWidth = Math.max(16, scale * 0.038);
     const crossFissureY = bounds.top + (bounds.bottom - bounds.top) * 0.64;
     const bridgeOne = {
+      id: "western-crossing",
       x: width * 0.34,
       y: crossFissureY,
       width: scale * 0.095,
@@ -32,6 +33,7 @@ export class GlacierLevel {
       orientation: "vertical",
     };
     const bridgeTwo = {
+      id: "eastern-crossing",
       x: width * 0.71,
       y: crossFissureY,
       width: scale * 0.095,
@@ -42,6 +44,7 @@ export class GlacierLevel {
     const upperFissureTop = bounds.top + scale * 0.08;
     const upperFissureBottom = crossFissureY - fissureWidth * 0.8;
     const upperBridge = {
+      id: "upper-crossing",
       x: upperFissureX,
       y: height * 0.31,
       width: scale * 0.14,
@@ -171,6 +174,9 @@ export class GlacierLevel {
     this.drawContours(context, layout);
     this.drawCrevasses(context, layout);
     this.drawBridges(context, layout, relayState?.bridgeActivationProgress || 0);
+    if (relayState) {
+      this.drawRelayConnections(context, layout, relayState);
+    }
     this.drawRockFormations(context, layout);
     this.drawCrystals(context, layout);
     if (relayState) {
@@ -186,10 +192,10 @@ export class GlacierLevel {
     for (const relay of nodes) {
       const radius = Math.max(10, layout.scale * 0.019);
       const pulse = 0.96 + Math.sin(relayState.beatPhaseDegrees * Math.PI / 180) * 0.055;
-      const aligned = relay.synchronized;
+      const aligned = relay.laneSynchronized;
       const color = aligned ? "#9de8d0" : "#f0b879";
       const glow = aligned ? "rgba(102, 237, 199, 0.5)" : "rgba(239, 169, 104, 0.42)";
-      const selected = relay.id === relayState.selectedRelayId;
+      const selected = relay.laneId === relayState.selectedLaneId;
 
       context.save();
       context.shadowColor = glow;
@@ -226,10 +232,60 @@ export class GlacierLevel {
       context.textAlign = "center";
       context.textBaseline = "top";
       context.fillText(
-        relay.name.replace(/\s+relay$/i, "").toUpperCase(),
+        relay.name.replace(/\s+relay\b/i, "").toUpperCase(),
         relay.x,
         relay.y + radius * 1.8,
       );
+      context.restore();
+    }
+  }
+
+  drawRelayConnections(context, layout, relayState) {
+    const nodes = this.getRelayNodes(layout.width, layout.height, relayState.relays);
+
+    for (const lane of relayState.lanes) {
+      const bridge = layout.bridges.find((component) => component.id === lane.bridgeId);
+
+      if (!bridge) {
+        continue;
+      }
+
+      const anchor = bridge.orientation === "vertical"
+        ? { x: bridge.x, y: bridge.y - bridge.height * 0.42 }
+        : { x: bridge.x - bridge.width * 0.42, y: bridge.y };
+
+      context.save();
+      context.strokeStyle = lane.synchronized
+        ? "rgba(128, 244, 212, 0.74)"
+        : "rgba(246, 190, 132, 0.55)";
+      context.fillStyle = lane.synchronized ? "#a5f2d4" : "#efc38e";
+      context.lineWidth = Math.max(1, layout.scale * 0.002);
+      context.setLineDash([layout.scale * 0.008, layout.scale * 0.009]);
+
+      for (const target of lane.targets) {
+        const node = nodes.find((relay) => relay.id === target.id);
+
+        if (!node) {
+          continue;
+        }
+
+        context.beginPath();
+        context.moveTo(node.x, node.y);
+        context.quadraticCurveTo(
+          (node.x + anchor.x) / 2,
+          (node.y + anchor.y) / 2 - layout.scale * 0.018,
+          anchor.x,
+          anchor.y,
+        );
+        context.stroke();
+      }
+
+      context.setLineDash([]);
+      context.shadowColor = context.fillStyle;
+      context.shadowBlur = layout.scale * 0.012;
+      context.beginPath();
+      context.arc(anchor.x, anchor.y, Math.max(3, layout.scale * 0.006), 0, Math.PI * 2);
+      context.fill();
       context.restore();
     }
   }

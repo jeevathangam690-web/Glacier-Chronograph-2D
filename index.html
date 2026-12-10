@@ -39,7 +39,7 @@
         </div>
         <button id="chronograph-open" class="chronograph-open" type="button" data-relay-action="open" aria-controls="chronograph-panel" aria-expanded="false">
           <span class="chronograph-open__icon" aria-hidden="true">◉</span>
-          <span>Relay chronograph</span>
+          <span>Relay lanes</span>
           <span class="chronograph-open__arrow" aria-hidden="true">↗</span>
         </button>
         <button id="pause-button" class="pause-button" type="button" aria-pressed="false">
@@ -51,8 +51,8 @@
       <section id="chronograph-panel" class="chronograph-panel" aria-labelledby="chronograph-title" hidden>
         <header class="chronograph-panel__header">
           <div>
-            <p class="hud__eyebrow">FIELD INSTRUMENT <span>·</span> RELAY ARRAY</p>
-            <h2 id="chronograph-title">Synchronize relays</h2>
+            <p class="hud__eyebrow">FIELD INSTRUMENT <span>·</span> LANE ARRAY</p>
+            <h2 id="chronograph-title">Synchronize relay lanes</h2>
           </div>
           <button class="chronograph-panel__close" type="button" data-relay-action="close" aria-label="Close chronograph">×</button>
         </header>
@@ -73,72 +73,19 @@
           <span>PHASE TIMELINE</span>
           <span>ONE BEAT <i></i> 360°</span>
         </div>
-        <div class="relay-timeline" role="img" aria-label="Timeline of the master beat and relay pulse phases">
-          <div class="relay-timeline__track">
-            <span class="relay-timeline__tick relay-timeline__tick--start"></span>
-            <span class="relay-timeline__tick relay-timeline__tick--quarter"></span>
-            <span class="relay-timeline__tick relay-timeline__tick--half"></span>
-            <span class="relay-timeline__tick relay-timeline__tick--three-quarter"></span>
-            <span class="relay-timeline__tick relay-timeline__tick--end"></span>
-            <span class="relay-timeline__master-mark"></span>
-            <span id="timeline-runner" class="relay-timeline__runner"></span>
-            <span id="timeline-marker-north" class="relay-timeline__pulse relay-timeline__pulse--north"></span>
-            <span id="timeline-marker-east" class="relay-timeline__pulse relay-timeline__pulse--east"></span>
-            <span id="timeline-marker-south" class="relay-timeline__pulse relay-timeline__pulse--south"></span>
-          </div>
+        <div class="relay-timeline" role="group" aria-label="Shared master beat and independent relay lane timelines">
+          <div id="lane-timeline-rows" class="lane-timeline-rows"></div>
           <div class="relay-timeline__labels"><span>0°</span><span>90°</span><span>180°</span><span>270°</span><span>360°</span></div>
-          <div class="relay-timeline__legend"><span><i class="relay-timeline__legend-master"></i> MASTER</span><span><i class="relay-timeline__legend-relay"></i> RELAY PULSE</span></div>
+          <div class="relay-timeline__legend"><span><i class="relay-timeline__legend-master"></i> SHARED MASTER</span><span><i class="relay-timeline__legend-relay"></i> LANE TARGETS</span></div>
         </div>
 
         <div class="relay-controls-heading">
-          <span>RELAY PHASE OFFSETS</span>
+          <span>INDEPENDENT RELAY LANES</span>
           <span>ADJUST <b>15°</b></span>
         </div>
-        <div class="relay-controls">
-          <div class="relay-row" data-relay-row="north">
-            <div class="relay-row__heading">
-              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="north" aria-pressed="false">
-                <span class="relay-row__name"><i></i> NORTH RELAY</span>
-              </button>
-              <span id="relay-value-north" class="relay-row__value">−60°</span>
-            </div>
-            <div class="relay-row__adjust">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="north" data-steps="-1" aria-label="Decrease North relay phase">−</button>
-              <label class="sr-only" for="relay-phase-north">North relay phase offset</label>
-              <input id="relay-phase-north" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="-60" data-relay-id="north">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="north" data-steps="1" aria-label="Increase North relay phase">+</button>
-            </div>
-          </div>
-          <div class="relay-row" data-relay-row="east">
-            <div class="relay-row__heading">
-              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="east" aria-pressed="false">
-                <span class="relay-row__name"><i></i> EAST RELAY</span>
-              </button>
-              <span id="relay-value-east" class="relay-row__value">+120°</span>
-            </div>
-            <div class="relay-row__adjust">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="east" data-steps="-1" aria-label="Decrease East relay phase">−</button>
-              <label class="sr-only" for="relay-phase-east">East relay phase offset</label>
-              <input id="relay-phase-east" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="120" data-relay-id="east">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="east" data-steps="1" aria-label="Increase East relay phase">+</button>
-            </div>
-          </div>
-          <div class="relay-row" data-relay-row="south">
-            <div class="relay-row__heading">
-              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="south" aria-pressed="false">
-                <span class="relay-row__name"><i></i> SOUTH RELAY</span>
-              </button>
-              <span id="relay-value-south" class="relay-row__value">−150°</span>
-            </div>
-            <div class="relay-row__adjust">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="south" data-steps="-1" aria-label="Decrease South relay phase">−</button>
-              <label class="sr-only" for="relay-phase-south">South relay phase offset</label>
-              <input id="relay-phase-south" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="-150" data-relay-id="south">
-              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="south" data-steps="1" aria-label="Increase South relay phase">+</button>
-            </div>
-          </div>
-        </div>
-        <p class="relay-key-hint">SELECT A NODE <kbd>CLICK</kbd> <i></i> ADJUST PHASE <kbd>Q</kbd> <kbd>E</kbd> <i></i> CYCLE RELAY <kbd>R</kbd></p>
+        <div id="lane-switcher" class="lane-switcher" role="tablist" aria-label="Select a relay lane"></div>
+        <div id="lane-panels" class="lane-panels"></div>
+        <p class="relay-key-hint">SELECT LANE <kbd>CLICK</kbd> <i></i> ADJUST OFFSET <kbd>Q</kbd> <kbd>E</kbd> <i></i> CYCLE LANE <kbd>R</kbd></p>
 
         <div class="tolerance-control">
           <div><span>SYNC TOLERANCE</span><b id="tolerance-value">±15°</b></div>
@@ -150,7 +97,7 @@
         <button id="test-synchronization" class="sync-test-button" type="button" data-relay-action="test">
           <span>Test synchronization</span><span aria-hidden="true">↗</span>
         </button>
-        <p id="sync-feedback" class="sync-feedback" role="status" aria-live="polite">Align each relay pulse with the master beat, then test the array.</p>
+        <p id="sync-feedback" class="sync-feedback" role="status" aria-live="polite">Tune every required lane to the shared master beat, then test the array.</p>
       </section>
 
       <aside class="controls-hint" aria-label="Controls" data-game-ui hidden>
@@ -289,7 +236,7 @@
             <p class="info-card__intro">Set out across the ice and find your bearings. Your expedition is just beginning.</p>
             <div class="instruction-row"><span class="instruction-key">W <i> A S D</i></span><span><b>Explore</b><small>Move through the frozen frontier.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">⌖</span><span><b>Click to move</b><small>Choose a point on the ice to walk toward.</small></span></div>
-            <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◉</span><span><b>Synchronize relays</b><small>Align relay phases with the master beat, then test the array.</small></span></div>
+            <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◉</span><span><b>Synchronize relay lanes</b><small>Tune each lane independently against the shared beat. Use Q/E to adjust and R to switch lanes.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--wide">ESC</span><span><b>Pause</b><small>Hold time and return when you're ready.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◇</span><span><b>Solid ice</b><small>Steer around glacier formations and field edges.</small></span></div>
           </div>

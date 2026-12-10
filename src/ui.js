@@ -14,12 +14,17 @@ export class GameUI {
     this.infoPanel = document.querySelector("#info-panel");
     this.chronographOpenButton = document.querySelector("#chronograph-open");
     this.chronographPanel = document.querySelector("#chronograph-panel");
+    this.laneSwitcher = document.querySelector("#lane-switcher");
+    this.laneTimelineRows = document.querySelector("#lane-timeline-rows");
+    this.lanePanels = document.querySelector("#lane-panels");
     this.mode = "menu";
     this.pauseHandler = null;
     this.startHandler = null;
     this.relayChronograph = null;
     this.lastPanelTrigger = null;
     this.selectedLevelId = "blue-expanse";
+    this.laneMarkupSignature = "";
+    this.laneElements = new Map();
 
     this.pauseButton.addEventListener("click", () => this.pauseHandler?.());
     this.resumeButton.addEventListener("click", () => this.pauseHandler?.());
@@ -51,6 +56,22 @@ export class GameUI {
   }
 
   handleChronographClick(event) {
+    const laneButton = event.target.closest("[data-lane-action]");
+
+    if (laneButton) {
+      if (laneButton.dataset.laneAction === "select") {
+        this.selectLane(laneButton.dataset.laneId);
+      } else if (laneButton.dataset.laneAction === "adjust") {
+        this.relayChronograph.adjustLane(
+          laneButton.dataset.laneId,
+          Number(laneButton.dataset.steps),
+        );
+        this.renderChronographPanel();
+      }
+
+      return;
+    }
+
     const actionButton = event.target.closest("[data-relay-action]");
 
     if (!actionButton) {
@@ -64,17 +85,6 @@ export class GameUI {
       case "close":
         this.closeChronographPanel();
         break;
-      case "adjust":
-        this.relayChronograph.adjustPhase(
-          actionButton.dataset.relayId,
-          Number(actionButton.dataset.steps),
-        );
-        this.renderChronographPanel();
-        break;
-      case "select":
-        this.relayChronograph.selectRelay(actionButton.dataset.relayId);
-        this.renderChronographPanel();
-        break;
       case "test":
         this.relayChronograph.testSynchronization();
         this.renderChronographPanel();
@@ -85,9 +95,9 @@ export class GameUI {
   }
 
   handleChronographInput(event) {
-    if (event.target.matches(".relay-phase-input")) {
-      this.relayChronograph.setPhaseOffset(
-        event.target.dataset.relayId,
+    if (event.target.matches(".lane-phase-input")) {
+      this.relayChronograph.setLaneOffset(
+        event.target.dataset.laneId,
         Number(event.target.value),
       );
     } else if (event.target.id === "tolerance-range") {
@@ -106,8 +116,8 @@ export class GameUI {
     this.chronographPanel.querySelector(".chronograph-panel__close").focus();
   }
 
-  selectRelay(relayId, openPanel = false) {
-    this.relayChronograph.selectRelay(relayId);
+  selectLane(laneId, openPanel = false) {
+    this.relayChronograph.selectLane(laneId);
 
     if (openPanel) {
       this.chronographPanel.hidden = false;
@@ -153,32 +163,220 @@ export class GameUI {
       "--beat-intensity",
       intensity.toFixed(3),
     );
-    document.querySelector("#timeline-runner").style.left =
-      `${snapshot.beatProgress * 100}%`;
     document.querySelector("#tolerance-range").value = String(snapshot.toleranceDegrees);
     document.querySelector("#tolerance-value").textContent = `±${snapshot.toleranceDegrees}°`;
+    this.ensureLaneMarkup(snapshot);
 
-    for (const relay of snapshot.relays) {
-      const row = this.chronographPanel.querySelector(`[data-relay-row="${relay.id}"]`);
-      const value = relay.phaseOffsetDegrees;
-      const signedValue = value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0";
-      const phaseInput = row.querySelector(".relay-phase-input");
-      const marker = document.querySelector(`#timeline-marker-${relay.id}`);
+    this.renderLanes(snapshot);
+    this.renderSynchronizationFeedback(snapshot);
+  }
 
-      document.querySelector(`#relay-value-${relay.id}`).textContent = `${signedValue}°`;
-      phaseInput.value = String(value);
-      phaseInput.setAttribute("aria-valuetext", `${signedValue} degrees`);
-      marker.style.left = `${Math.min(98, Math.max(2, relay.phaseDegrees / 360 * 100))}%`;
-      row.classList.toggle("is-synchronized", relay.synchronized);
-      row.classList.toggle("is-selected", relay.id === snapshot.selectedRelayId);
-      marker.classList.toggle("is-selected", relay.id === snapshot.selectedRelayId);
-      row.querySelector(".relay-row__select").setAttribute(
-        "aria-pressed",
-        String(relay.id === snapshot.selectedRelayId),
-      );
+  ensureLaneMarkup(snapshot) {
+    const signature = snapshot.lanes.map((lane) =>
+      `${lane.id}:${lane.name}:${lane.targets.map((target) => `${target.id}:${target.name}`).join(",")}`
+    ).join("|");
+
+    if (signature === this.laneMarkupSignature) {
+      return;
     }
 
-    this.renderSynchronizationFeedback(snapshot);
+    this.laneMarkupSignature = signature;
+    this.laneElements.clear();
+    this.laneSwitcher.replaceChildren();
+    this.laneTimelineRows.replaceChildren();
+    this.lanePanels.replaceChildren();
+
+    snapshot.lanes.forEach((lane, index) => {
+      const tab = document.createElement("button");
+      tab.className = "lane-tab";
+      tab.type = "button";
+      tab.id = `lane-tab-${index}`;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", `lane-panel-${index}`);
+      tab.dataset.laneAction = "select";
+      tab.dataset.laneId = lane.id;
+
+      const tabName = document.createElement("span");
+      tabName.className = "lane-tab__name";
+      tabName.textContent = lane.name;
+      const tabPhase = document.createElement("b");
+      tabPhase.className = "lane-tab__phase";
+      const tabStatus = document.createElement("span");
+      tabStatus.className = "lane-tab__status";
+      tab.append(tabName, tabPhase, tabStatus);
+      this.laneSwitcher.append(tab);
+
+      const timelineRow = document.createElement("div");
+      timelineRow.className = "lane-timeline-row";
+      timelineRow.setAttribute("role", "group");
+      timelineRow.setAttribute("aria-label", `${lane.name} timing lane`);
+      const timelineLabel = document.createElement("div");
+      timelineLabel.className = "lane-timeline-row__label";
+      const timelineName = document.createElement("span");
+      timelineName.textContent = lane.name;
+      const timelineStatus = document.createElement("b");
+      timelineStatus.className = "lane-timeline-row__status";
+      timelineLabel.append(timelineName, timelineStatus);
+
+      const timelineTrack = document.createElement("div");
+      timelineTrack.className = "lane-timeline-row__track";
+      for (const tick of ["start", "quarter", "half", "three-quarter", "end"]) {
+        const tickMark = document.createElement("span");
+        tickMark.className = `relay-timeline__tick relay-timeline__tick--${tick}`;
+        timelineTrack.append(tickMark);
+      }
+      const masterMark = document.createElement("span");
+      masterMark.className = "relay-timeline__master-mark";
+      const masterRunner = document.createElement("span");
+      masterRunner.className = "lane-timeline-row__runner";
+      timelineTrack.append(masterMark, masterRunner);
+
+      const markers = new Map();
+      for (const target of lane.targets) {
+        const marker = document.createElement("span");
+        marker.className = "lane-timeline-row__target";
+        marker.title = target.name;
+        marker.setAttribute("aria-hidden", "true");
+        markers.set(target.id, marker);
+        timelineTrack.append(marker);
+      }
+
+      timelineRow.append(timelineLabel, timelineTrack);
+      this.laneTimelineRows.append(timelineRow);
+
+      const panel = document.createElement("section");
+      panel.className = "lane-adjustment";
+      panel.id = `lane-panel-${index}`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.dataset.lanePanel = lane.id;
+
+      const panelHeading = document.createElement("div");
+      panelHeading.className = "lane-adjustment__heading";
+      const titleGroup = document.createElement("div");
+      const eyebrow = document.createElement("span");
+      eyebrow.className = "lane-adjustment__eyebrow";
+      eyebrow.textContent = "SELECTED LANE";
+      const title = document.createElement("h3");
+      title.className = "lane-adjustment__title";
+      title.textContent = lane.name;
+      titleGroup.append(eyebrow, title);
+      const readout = document.createElement("div");
+      readout.className = "lane-adjustment__readout";
+      const phaseValue = document.createElement("b");
+      phaseValue.className = "lane-adjustment__phase";
+      const status = document.createElement("span");
+      status.className = "lane-adjustment__status";
+      readout.append(phaseValue, status);
+      panelHeading.append(titleGroup, readout);
+
+      const targetList = document.createElement("div");
+      targetList.className = "lane-targets";
+      const targetChips = new Map();
+      for (const target of lane.targets) {
+        const chip = document.createElement("span");
+        chip.className = "lane-target-chip";
+        chip.textContent = target.name;
+        targetChips.set(target.id, chip);
+        targetList.append(chip);
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "lane-adjustment__controls";
+      const decrement = document.createElement("button");
+      decrement.type = "button";
+      decrement.className = "relay-step";
+      decrement.dataset.laneAction = "adjust";
+      decrement.dataset.laneId = lane.id;
+      decrement.dataset.steps = "-1";
+      decrement.setAttribute("aria-label", `Decrease ${lane.name} phase offset`);
+      decrement.textContent = "−";
+      const label = document.createElement("label");
+      label.className = "sr-only";
+      label.htmlFor = `lane-phase-${index}`;
+      label.textContent = `${lane.name} phase offset`;
+      const input = document.createElement("input");
+      input.id = `lane-phase-${index}`;
+      input.className = "lane-phase-input";
+      input.type = "range";
+      input.min = "-180";
+      input.max = "165";
+      input.step = String(snapshot.stepDegrees);
+      input.dataset.laneId = lane.id;
+      const increment = document.createElement("button");
+      increment.type = "button";
+      increment.className = "relay-step";
+      increment.dataset.laneAction = "adjust";
+      increment.dataset.laneId = lane.id;
+      increment.dataset.steps = "1";
+      increment.setAttribute("aria-label", `Increase ${lane.name} phase offset`);
+      increment.textContent = "+";
+      controls.append(decrement, label, input, increment);
+      panel.append(panelHeading, targetList, controls);
+      this.lanePanels.append(panel);
+
+      this.laneElements.set(lane.id, {
+        tab,
+        tabPhase,
+        tabStatus,
+        timelineRow,
+        timelineStatus,
+        masterRunner,
+        markers,
+        panel,
+        title,
+        phaseValue,
+        status,
+        input,
+        targetChips,
+      });
+    });
+  }
+
+  renderLanes(snapshot) {
+    for (const lane of snapshot.lanes) {
+      const elements = this.laneElements.get(lane.id);
+      const signedValue = this.formatPhase(lane.phaseOffsetDegrees);
+      const laneStatus = lane.required
+        ? lane.synchronized ? "ALIGNED" : "OUT OF PHASE"
+        : "OPTIONAL";
+
+      elements.tab.setAttribute("aria-selected", String(lane.id === snapshot.selectedLaneId));
+      elements.tab.tabIndex = lane.id === snapshot.selectedLaneId ? 0 : -1;
+      elements.tabPhase.textContent = `${signedValue}°`;
+      elements.tabStatus.textContent = laneStatus;
+      elements.tab.classList.toggle("is-selected", lane.id === snapshot.selectedLaneId);
+      elements.tab.classList.toggle("is-synchronized", lane.synchronized);
+      elements.tab.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
+
+      elements.timelineRow.classList.toggle("is-synchronized", lane.synchronized);
+      elements.timelineRow.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
+      elements.timelineStatus.textContent = laneStatus;
+      elements.masterRunner.style.left = `${snapshot.beatProgress * 100}%`;
+      elements.panel.hidden = lane.id !== snapshot.selectedLaneId;
+      elements.title.textContent = lane.name;
+      elements.phaseValue.textContent = `${signedValue}°`;
+      elements.status.textContent = laneStatus;
+      elements.status.classList.toggle("is-synchronized", lane.synchronized);
+      elements.status.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
+      elements.input.value = String(lane.phaseOffsetDegrees);
+      elements.input.step = String(snapshot.stepDegrees);
+      elements.input.setAttribute("aria-valuetext", `${signedValue} degrees`);
+
+      for (const [targetIndex, target] of lane.targets.entries()) {
+        const marker = elements.markers.get(target.id);
+        const chip = elements.targetChips.get(target.id);
+        marker.style.left = `${Math.min(98, Math.max(2, target.phaseDegrees / 360 * 100))}%`;
+        marker.style.top = `${((targetIndex + 1) / (lane.targets.length + 1)) * 100}%`;
+        marker.classList.toggle("is-synchronized", target.synchronized);
+        chip.classList.toggle("is-synchronized", target.synchronized);
+        chip.classList.toggle("is-unsynchronized", target.required && !target.synchronized);
+      }
+    }
+  }
+
+  formatPhase(value) {
+    return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0";
   }
 
   renderSynchronizationFeedback(snapshot) {
@@ -188,24 +386,24 @@ export class GameUI {
     feedback.classList.remove("is-success", "is-failure");
 
     if (!result) {
-      feedback.textContent = "Align each relay pulse with the master beat, then test the array.";
+      feedback.textContent = "Tune every required lane to the shared master beat, then test the array.";
       return;
     }
 
     if (result.success) {
       feedback.classList.add("is-success");
       feedback.textContent = snapshot.bridgeActive
-        ? `All ${result.relayCount} relays are aligned. Crevasse bridges are active.`
-        : `All ${result.relayCount} relays are aligned. Crevasse bridges are activating.`;
+        ? `All ${result.laneCount} required lanes are aligned. Crevasse bridges are active.`
+        : `All ${result.laneCount} required lanes are aligned. Crevasse bridges are activating.`;
       return;
     }
 
     feedback.classList.add("is-failure");
-    const unsynchronizedNames = result.relays
-      .filter((relay) => relay.required && !relay.synchronized)
-      .map((relay) => relay.name);
+    const unsynchronizedNames = result.lanes
+      .filter((lane) => lane.required && !lane.synchronized)
+      .map((lane) => lane.name);
     feedback.textContent =
-      `${result.synchronizedCount} of ${result.relayCount} relays are within ` +
+      `${result.synchronizedCount} of ${result.laneCount} required lanes are within ` +
       `±${result.toleranceDegrees}°. Bridge remains inactive. ${unsynchronizedNames.join(", ")} ` +
       `${unsynchronizedNames.length === 1 ? "is" : "are"} out of phase.`;
   }
