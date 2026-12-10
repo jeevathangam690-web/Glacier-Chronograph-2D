@@ -5,6 +5,7 @@ import { GlacierLevel } from "./levels.js";
 import { Chronograph } from "./chronograph.js";
 import { Collision } from "./collision.js";
 import { GameUI } from "./ui.js";
+import { RelayChronograph } from "./relayChronograph.js";
 
 const canvas = document.querySelector("#game-canvas");
 
@@ -16,11 +17,14 @@ const ui = new GameUI();
 const controls = new PlayerControls(canvas);
 const level = new GlacierLevel();
 const chronograph = new Chronograph();
+const relayChronograph = new RelayChronograph();
 const collision = new Collision();
+ui.setRelayChronograph(relayChronograph);
 const gameState = new GameStateManager({
   controls,
   level,
   chronograph,
+  relayChronograph,
   collision,
 });
 const engine = new GameEngine({ canvas, gameState, ui, level });

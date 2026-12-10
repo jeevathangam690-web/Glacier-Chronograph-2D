@@ -37,10 +37,113 @@
           <span class="hud__level-label">SECTOR</span>
           <span class="hud__level-name">The Blue Expanse</span>
         </div>
+        <button id="chronograph-open" class="chronograph-open" type="button" data-relay-action="open" aria-controls="chronograph-panel" aria-expanded="false">
+          <span class="chronograph-open__icon" aria-hidden="true">◉</span>
+          <span>Relay chronograph</span>
+          <span class="chronograph-open__arrow" aria-hidden="true">↗</span>
+        </button>
         <button id="pause-button" class="pause-button" type="button" aria-pressed="false">
           <span class="pause-button__icon" aria-hidden="true">Ⅱ</span>
           <span id="pause-label">Pause</span>
         </button>
+      </section>
+
+      <section id="chronograph-panel" class="chronograph-panel" aria-labelledby="chronograph-title" hidden>
+        <header class="chronograph-panel__header">
+          <div>
+            <p class="hud__eyebrow">FIELD INSTRUMENT <span>·</span> RELAY ARRAY</p>
+            <h2 id="chronograph-title">Synchronize relays</h2>
+          </div>
+          <button class="chronograph-panel__close" type="button" data-relay-action="close" aria-label="Close chronograph">×</button>
+        </header>
+
+        <div class="master-beat">
+          <div id="master-beat-indicator" class="master-beat__indicator" aria-hidden="true">
+            <span></span>
+          </div>
+          <div class="master-beat__readout">
+            <span class="master-beat__label">MASTER BEAT</span>
+            <strong id="master-beat-phase">000°</strong>
+            <span id="master-beat-tempo" class="master-beat__tempo"><b id="master-beat-bpm">60</b> BPM <i></i> LIVE</span>
+          </div>
+          <span class="master-beat__count">BEAT <b id="master-beat-count">000</b></span>
+        </div>
+
+        <div class="timeline-heading">
+          <span>PHASE TIMELINE</span>
+          <span>ONE BEAT <i></i> 360°</span>
+        </div>
+        <div class="relay-timeline" role="img" aria-label="Timeline of the master beat and relay pulse phases">
+          <div class="relay-timeline__track">
+            <span class="relay-timeline__tick relay-timeline__tick--start"></span>
+            <span class="relay-timeline__tick relay-timeline__tick--quarter"></span>
+            <span class="relay-timeline__tick relay-timeline__tick--half"></span>
+            <span class="relay-timeline__tick relay-timeline__tick--three-quarter"></span>
+            <span class="relay-timeline__tick relay-timeline__tick--end"></span>
+            <span class="relay-timeline__master-mark"></span>
+            <span id="timeline-runner" class="relay-timeline__runner"></span>
+            <span id="timeline-marker-north" class="relay-timeline__pulse relay-timeline__pulse--north"></span>
+            <span id="timeline-marker-east" class="relay-timeline__pulse relay-timeline__pulse--east"></span>
+            <span id="timeline-marker-south" class="relay-timeline__pulse relay-timeline__pulse--south"></span>
+          </div>
+          <div class="relay-timeline__labels"><span>0°</span><span>90°</span><span>180°</span><span>270°</span><span>360°</span></div>
+          <div class="relay-timeline__legend"><span><i class="relay-timeline__legend-master"></i> MASTER</span><span><i class="relay-timeline__legend-relay"></i> RELAY PULSE</span></div>
+        </div>
+
+        <div class="relay-controls-heading">
+          <span>RELAY PHASE OFFSETS</span>
+          <span>ADJUST <b>15°</b></span>
+        </div>
+        <div class="relay-controls">
+          <div class="relay-row" data-relay-row="north">
+            <div class="relay-row__heading">
+              <span class="relay-row__name"><i></i> NORTH RELAY</span>
+              <span id="relay-value-north" class="relay-row__value">−60°</span>
+            </div>
+            <div class="relay-row__adjust">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="north" data-steps="-1" aria-label="Decrease North relay phase">−</button>
+              <label class="sr-only" for="relay-phase-north">North relay phase offset</label>
+              <input id="relay-phase-north" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="-60" data-relay-id="north">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="north" data-steps="1" aria-label="Increase North relay phase">+</button>
+            </div>
+          </div>
+          <div class="relay-row" data-relay-row="east">
+            <div class="relay-row__heading">
+              <span class="relay-row__name"><i></i> EAST RELAY</span>
+              <span id="relay-value-east" class="relay-row__value">+120°</span>
+            </div>
+            <div class="relay-row__adjust">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="east" data-steps="-1" aria-label="Decrease East relay phase">−</button>
+              <label class="sr-only" for="relay-phase-east">East relay phase offset</label>
+              <input id="relay-phase-east" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="120" data-relay-id="east">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="east" data-steps="1" aria-label="Increase East relay phase">+</button>
+            </div>
+          </div>
+          <div class="relay-row" data-relay-row="south">
+            <div class="relay-row__heading">
+              <span class="relay-row__name"><i></i> SOUTH RELAY</span>
+              <span id="relay-value-south" class="relay-row__value">−150°</span>
+            </div>
+            <div class="relay-row__adjust">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="south" data-steps="-1" aria-label="Decrease South relay phase">−</button>
+              <label class="sr-only" for="relay-phase-south">South relay phase offset</label>
+              <input id="relay-phase-south" class="relay-phase-input" type="range" min="-180" max="165" step="15" value="-150" data-relay-id="south">
+              <button type="button" class="relay-step" data-relay-action="adjust" data-relay-id="south" data-steps="1" aria-label="Increase South relay phase">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tolerance-control">
+          <div><span>SYNC TOLERANCE</span><b id="tolerance-value">±15°</b></div>
+          <label class="sr-only" for="tolerance-range">Synchronization tolerance in degrees</label>
+          <input id="tolerance-range" type="range" min="0" max="45" step="5" value="15">
+          <div class="tolerance-control__ends"><span>EXACT</span><span>WIDE WINDOW</span></div>
+        </div>
+
+        <button id="test-synchronization" class="sync-test-button" type="button" data-relay-action="test">
+          <span>Test synchronization</span><span aria-hidden="true">↗</span>
+        </button>
+        <p id="sync-feedback" class="sync-feedback" role="status" aria-live="polite">Align each relay pulse with the master beat, then test the array.</p>
       </section>
 
       <aside class="controls-hint" aria-label="Controls" data-game-ui hidden>
@@ -165,6 +268,7 @@
             <p class="info-card__intro">Set out across the ice and find your bearings. Your expedition is just beginning.</p>
             <div class="instruction-row"><span class="instruction-key">W <i> A S D</i></span><span><b>Explore</b><small>Move through the frozen frontier.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">⌖</span><span><b>Click to move</b><small>Choose a point on the ice to walk toward.</small></span></div>
+            <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◉</span><span><b>Synchronize relays</b><small>Align relay phases with the master beat, then test the array.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--wide">ESC</span><span><b>Pause</b><small>Hold time and return when you're ready.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◇</span><span><b>Solid ice</b><small>Steer around glacier formations and field edges.</small></span></div>
           </div>

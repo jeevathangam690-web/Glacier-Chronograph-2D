@@ -1,10 +1,11 @@
 import { Player } from "./player.js";
 
 export class GameStateManager {
-  constructor({ controls, level, chronograph, collision }) {
+  constructor({ controls, level, chronograph, relayChronograph, collision }) {
     this.controls = controls;
     this.level = level;
     this.chronograph = chronograph;
+    this.relayChronograph = relayChronograph;
     this.collision = collision;
     this.status = "paused";
     this.width = 0;
@@ -25,6 +26,7 @@ export class GameStateManager {
       this.level.getObstacles(this.width, this.height),
     );
     this.chronograph.update(deltaTime);
+    this.relayChronograph.update(deltaTime);
   }
 
   resize(width, height) {

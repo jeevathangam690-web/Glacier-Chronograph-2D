@@ -54,6 +54,10 @@ export class PlayerControls {
       return;
     }
 
+    if (event.target instanceof Element && event.target.closest("#chronograph-panel")) {
+      return;
+    }
+
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
       event.preventDefault();
     }
