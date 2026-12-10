@@ -9,8 +9,44 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+.relay-timeline__pulse.is-selected {
+  width: 10px;
+  height: 10px;
+  border-color: #effff7;
+  box-shadow: 0 0 10px rgb(225 255 245 / 90%);
+}
+
 * {
   box-sizing: border-box;
+}
+
+.relay-key-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: #7899a1;
+  font-size: 7px;
+  letter-spacing: 0.07em;
+}
+
+.relay-key-hint kbd {
+  display: inline-grid;
+  min-width: 16px;
+  height: 16px;
+  place-items: center;
+  border: 1px solid rgb(177 218 221 / 20%);
+  border-radius: 2px;
+  color: #c5e1e2;
+  font: inherit;
+}
+
+.relay-key-hint i {
+  width: 3px;
+  height: 3px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: #88cbd0;
 }
 
 html,
@@ -919,7 +955,7 @@ a {
 .level-card {
   position: relative;
   display: flex;
-  min-height: 211px;
+  min-height: 184px;
   flex-direction: column;
   overflow: hidden;
   padding: 14px;
@@ -963,7 +999,7 @@ button.level-card:hover {
 
 .level-card__landscape {
   position: relative;
-  height: 86px;
+  height: 68px;
   margin: 12px -14px 12px;
   overflow: hidden;
   background:
@@ -1338,11 +1374,12 @@ button.level-card:hover {
   }
 
   .level-card {
-    min-height: 205px;
+    min-height: 172px;
     padding: 11px;
   }
 
   .level-card__landscape {
+    height: 60px;
     margin-right: -11px;
     margin-left: -11px;
   }
@@ -1947,6 +1984,24 @@ button.level-card:hover {
   letter-spacing: 0.13em;
 }
 
+.relay-row__select {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 3px 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.relay-row__select:hover .relay-row__name,
+.relay-row.is-selected .relay-row__name {
+  color: #f0fffa;
+}
+
+.relay-row.is-selected {
+  background: linear-gradient(90deg, rgb(114 193 190 / 8%), transparent 75%);
+}
+
 .relay-row__name i {
   width: 6px;
   height: 6px;
@@ -2144,6 +2199,11 @@ button.level-card:hover {
 
   .relay-timeline__track {
     height: 57px;
+  }
+
+  .relay-key-hint {
+    flex-wrap: wrap;
+    font-size: 6px;
   }
 
   .relay-row {

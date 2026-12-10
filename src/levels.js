@@ -48,7 +48,7 @@ export class GlacierLevel {
       height: scale * 0.085,
       orientation: "horizontal",
     };
-    const bridgeGap = scale * 0.105;
+    const bridgeGap = upperBridge.height;
     const fissures = [];
 
     const horizontalStart = bounds.left + scale * 0.02;
@@ -111,6 +111,22 @@ export class GlacierLevel {
 
     const rocks = this.getRockFormations(width, height, scale);
     const obstacles = [...fissures, ...rocks];
+    const bridges = [bridgeOne, bridgeTwo, upperBridge];
+    const bridgeBlockers = bridges.map((bridge) => bridge.orientation === "vertical"
+      ? {
+        x: bridge.x - bridge.width / 2,
+        y: crossFissureY - fissureWidth / 2,
+        width: bridge.width,
+        height: fissureWidth,
+        kind: "inactive-bridge",
+      }
+      : {
+        x: upperFissureX - fissureWidth / 2,
+        y: bridge.y - bridge.height / 2,
+        width: fissureWidth,
+        height: bridge.height,
+        kind: "inactive-bridge",
+      });
 
     this.mapLayout = {
       width,
@@ -119,19 +135,34 @@ export class GlacierLevel {
       bounds,
       fissures,
       rocks,
-      bridges: [bridgeOne, bridgeTwo, upperBridge],
+      bridges,
       crystals: this.getCrystalFormations(width, height, scale),
       obstacles,
+      closedBridgeObstacles: [...obstacles, ...bridgeBlockers],
     };
 
     return this.mapLayout;
   }
 
-  getObstacles(width, height) {
-    return this.getMapLayout(width, height).obstacles;
+  getObstacles(width, height, bridgeActive = false) {
+    const layout = this.getMapLayout(width, height);
+
+    return bridgeActive ? layout.obstacles : layout.closedBridgeObstacles;
   }
 
-  draw(context, width, height) {
+  getRelayNodes(width, height, relays) {
+    const { bounds } = this.getMapLayout(width, height);
+    const fieldWidth = bounds.right - bounds.left;
+    const fieldHeight = bounds.bottom - bounds.top;
+
+    return relays.map((relay) => ({
+      ...relay,
+      x: bounds.left + fieldWidth * relay.position.x,
+      y: bounds.top + fieldHeight * relay.position.y,
+    }));
+  }
+
+  draw(context, width, height, relayState = null) {
     const layout = this.getMapLayout(width, height);
 
     this.drawGlacialVoid(context, width, height, layout);
@@ -139,10 +170,68 @@ export class GlacierLevel {
     this.drawSnowDrifts(context, layout);
     this.drawContours(context, layout);
     this.drawCrevasses(context, layout);
-    this.drawBridges(context, layout);
+    this.drawBridges(context, layout, relayState?.bridgeActivationProgress || 0);
     this.drawRockFormations(context, layout);
     this.drawCrystals(context, layout);
+    if (relayState) {
+      this.drawRelayNodes(context, layout, relayState);
+    }
+
     this.drawMapBoundary(context, layout);
+  }
+
+  drawRelayNodes(context, layout, relayState) {
+    const nodes = this.getRelayNodes(layout.width, layout.height, relayState.relays);
+
+    for (const relay of nodes) {
+      const radius = Math.max(10, layout.scale * 0.019);
+      const pulse = 0.96 + Math.sin(relayState.beatPhaseDegrees * Math.PI / 180) * 0.055;
+      const aligned = relay.synchronized;
+      const color = aligned ? "#9de8d0" : "#f0b879";
+      const glow = aligned ? "rgba(102, 237, 199, 0.5)" : "rgba(239, 169, 104, 0.42)";
+      const selected = relay.id === relayState.selectedRelayId;
+
+      context.save();
+      context.shadowColor = glow;
+      context.shadowBlur = selected ? radius * 1.4 : radius * 0.75;
+      context.fillStyle = "rgba(6, 28, 43, 0.86)";
+      context.beginPath();
+      context.arc(relay.x, relay.y, radius * 1.25, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+      context.strokeStyle = selected ? "#e4fff5" : color;
+      context.lineWidth = selected ? 2 : 1.3;
+      context.beginPath();
+      context.arc(relay.x, relay.y, radius * pulse, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = aligned ? 0.9 : 0.82;
+      context.fillStyle = color;
+      context.beginPath();
+      context.arc(relay.x, relay.y, radius * 0.42 * pulse, 0, Math.PI * 2);
+      context.fill();
+      context.globalAlpha = 1;
+
+      if (selected) {
+        context.setLineDash([2.5, 3.5]);
+        context.strokeStyle = "rgba(223, 255, 246, 0.78)";
+        context.lineWidth = 1;
+        context.beginPath();
+        context.arc(relay.x, relay.y, radius * 1.6, 0, Math.PI * 2);
+        context.stroke();
+        context.setLineDash([]);
+      }
+
+      context.fillStyle = selected ? "#e4f8f2" : "rgba(205, 232, 232, 0.88)";
+      context.font = `600 ${Math.max(7, layout.scale * 0.009)}px Segoe UI, sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "top";
+      context.fillText(
+        relay.name.replace(/\s+relay$/i, "").toUpperCase(),
+        relay.x,
+        relay.y + radius * 1.8,
+      );
+      context.restore();
+    }
   }
 
   drawGlacialVoid(context, width, height, layout) {
@@ -408,21 +497,58 @@ export class GlacierLevel {
     context.restore();
   }
 
-  drawBridges(context, layout) {
+  drawBridges(context, layout, activationProgress) {
     for (const bridge of layout.bridges) {
-      this.drawBridge(context, bridge, layout.scale);
+      this.drawBridge(context, bridge, layout.scale, activationProgress);
     }
   }
 
-  drawBridge(context, bridge, scale) {
+  drawBridge(context, bridge, scale, activationProgress) {
     const { x, y, width, height, orientation } = bridge;
     const left = x - width / 2;
     const top = y - height / 2;
     const vertical = orientation === "vertical";
+    const padWidth = vertical ? width : width * 0.18;
+    const padHeight = vertical ? height * 0.18 : height;
 
     context.save();
-    context.shadowColor = "rgba(3, 21, 33, 0.7)";
-    context.shadowBlur = scale * 0.018;
+    context.fillStyle = "#b5d8d9";
+    context.strokeStyle = "rgba(227, 251, 246, 0.7)";
+    context.lineWidth = Math.max(1, scale * 0.002);
+
+    if (vertical) {
+      context.fillRect(left, top, width, padHeight);
+      context.fillRect(left, top + height - padHeight, width, padHeight);
+      context.strokeRect(left, top, width, padHeight);
+      context.strokeRect(left, top + height - padHeight, width, padHeight);
+    } else {
+      context.fillRect(left, top, padWidth, height);
+      context.fillRect(left + width - padWidth, top, padWidth, height);
+      context.strokeRect(left, top, padWidth, height);
+      context.strokeRect(left + width - padWidth, top, padWidth, height);
+    }
+
+    if (activationProgress <= 0) {
+      context.setLineDash([3, 5]);
+      context.strokeStyle = "rgba(219, 239, 234, 0.58)";
+      context.beginPath();
+
+      if (vertical) {
+        context.moveTo(x, top + padHeight);
+        context.lineTo(x, top + height - padHeight);
+      } else {
+        context.moveTo(left + padWidth, y);
+        context.lineTo(left + width - padWidth, y);
+      }
+
+      context.stroke();
+      context.restore();
+      return;
+    }
+
+    context.globalAlpha = activationProgress;
+    context.shadowColor = "rgba(110, 235, 220, 0.78)";
+    context.shadowBlur = scale * 0.022 * activationProgress;
     context.shadowOffsetY = scale * 0.008;
     context.fillStyle = "#274d5e";
     context.fillRect(left - 2, top - 2, width + 4, height + 4);
@@ -435,14 +561,14 @@ export class GlacierLevel {
       left + width,
       top + height,
     );
-    deck.addColorStop(0, "#b7dadd");
-    deck.addColorStop(0.16, "#547b89");
-    deck.addColorStop(0.82, "#385d6d");
-    deck.addColorStop(1, "#c8e8e7");
+    deck.addColorStop(0, "#c8f2e8");
+    deck.addColorStop(0.16, "#4f9ba3");
+    deck.addColorStop(0.82, "#347b8b");
+    deck.addColorStop(1, "#d4fff0");
     context.fillStyle = deck;
     context.fillRect(left, top, width, height);
 
-    context.strokeStyle = "rgba(225, 248, 245, 0.7)";
+    context.strokeStyle = "rgba(225, 255, 246, 0.9)";
     context.lineWidth = Math.max(1.2, scale * 0.0025);
     context.strokeRect(left, top, width, height);
 
@@ -463,7 +589,7 @@ export class GlacierLevel {
     }
 
     context.stroke();
-    context.strokeStyle = "rgba(224, 245, 241, 0.58)";
+    context.strokeStyle = "rgba(224, 255, 242, 0.65)";
     context.lineWidth = Math.max(0.7, scale * 0.0013);
     context.beginPath();
 
@@ -484,7 +610,7 @@ export class GlacierLevel {
     }
 
     context.stroke();
-    context.fillStyle = "rgba(239, 253, 247, 0.72)";
+    context.fillStyle = "rgba(223, 255, 246, 0.8)";
 
     if (vertical) {
       context.fillRect(left - 2, top, width * 0.22, height);

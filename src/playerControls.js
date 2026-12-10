@@ -5,6 +5,8 @@ export class PlayerControls {
     this.pointerTarget = null;
     this.isActiveHandler = () => true;
     this.pauseHandler = null;
+    this.worldClickHandler = null;
+    this.relayActionHandler = null;
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleKeyUp = this.handleKeyUp.bind(this);
     this.handlePointerDown = this.handlePointerDown.bind(this);
@@ -22,6 +24,14 @@ export class PlayerControls {
 
   setActiveHandler(handler) {
     this.isActiveHandler = handler;
+  }
+
+  setWorldClickHandler(handler) {
+    this.worldClickHandler = handler;
+  }
+
+  setRelayActionHandler(handler) {
+    this.relayActionHandler = handler;
   }
 
   getDirection() {
@@ -54,6 +64,10 @@ export class PlayerControls {
       return;
     }
 
+    if (this.handleRelayShortcut(key, event)) {
+      return;
+    }
+
     if (event.target instanceof Element && event.target.closest("#chronograph-panel")) {
       return;
     }
@@ -69,6 +83,25 @@ export class PlayerControls {
     this.pressedKeys.add(key);
   }
 
+  handleRelayShortcut(key, event) {
+    if (key === "q" || key === "e") {
+      event.preventDefault();
+      this.relayActionHandler?.({
+        action: "adjust",
+        steps: key === "q" ? -1 : 1,
+      });
+      return true;
+    }
+
+    if (key === "r" && !event.repeat) {
+      event.preventDefault();
+      this.relayActionHandler?.({ action: "cycle", steps: 1 });
+      return true;
+    }
+
+    return false;
+  }
+
   handleKeyUp(event) {
     this.pressedKeys.delete(event.key.toLowerCase());
   }
@@ -79,10 +112,17 @@ export class PlayerControls {
     }
 
     const bounds = this.canvas.getBoundingClientRect();
-    this.pointerTarget = {
+    const position = {
       x: event.clientX - bounds.left,
       y: event.clientY - bounds.top,
     };
+
+    if (this.worldClickHandler?.(position)) {
+      this.clearPointerTarget();
+      return;
+    }
+
+    this.pointerTarget = position;
   }
 
   clearKeys() {

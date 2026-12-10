@@ -97,7 +97,9 @@
         <div class="relay-controls">
           <div class="relay-row" data-relay-row="north">
             <div class="relay-row__heading">
-              <span class="relay-row__name"><i></i> NORTH RELAY</span>
+              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="north" aria-pressed="false">
+                <span class="relay-row__name"><i></i> NORTH RELAY</span>
+              </button>
               <span id="relay-value-north" class="relay-row__value">−60°</span>
             </div>
             <div class="relay-row__adjust">
@@ -109,7 +111,9 @@
           </div>
           <div class="relay-row" data-relay-row="east">
             <div class="relay-row__heading">
-              <span class="relay-row__name"><i></i> EAST RELAY</span>
+              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="east" aria-pressed="false">
+                <span class="relay-row__name"><i></i> EAST RELAY</span>
+              </button>
               <span id="relay-value-east" class="relay-row__value">+120°</span>
             </div>
             <div class="relay-row__adjust">
@@ -121,7 +125,9 @@
           </div>
           <div class="relay-row" data-relay-row="south">
             <div class="relay-row__heading">
-              <span class="relay-row__name"><i></i> SOUTH RELAY</span>
+              <button class="relay-row__select" type="button" data-relay-action="select" data-relay-id="south" aria-pressed="false">
+                <span class="relay-row__name"><i></i> SOUTH RELAY</span>
+              </button>
               <span id="relay-value-south" class="relay-row__value">−150°</span>
             </div>
             <div class="relay-row__adjust">
@@ -132,6 +138,7 @@
             </div>
           </div>
         </div>
+        <p class="relay-key-hint">SELECT A NODE <kbd>CLICK</kbd> <i></i> ADJUST PHASE <kbd>Q</kbd> <kbd>E</kbd> <i></i> CYCLE RELAY <kbd>R</kbd></p>
 
         <div class="tolerance-control">
           <div><span>SYNC TOLERANCE</span><b id="tolerance-value">±15°</b></div>
@@ -226,27 +233,41 @@
           <p class="level-description">Every frontier has a story written beneath the snow.</p>
 
           <div class="level-grid" role="group" aria-label="Available expeditions">
-            <button class="level-card level-card--selected" type="button" data-menu-action="select-level" aria-pressed="true">
-              <span class="level-card__number">01 <i></i> ACCESSIBLE</span>
+            <button class="level-card level-card--selected" type="button" data-menu-action="select-level" data-level-id="blue-expanse" aria-pressed="true">
+              <span class="level-card__number">01 <i></i> AVAILABLE</span>
               <span class="level-card__landscape" aria-hidden="true"><span></span></span>
               <span class="level-card__name">The Blue Expanse</span>
-              <span class="level-card__detail">A quiet beginning at the edge of the ice.</span>
+              <span class="level-card__detail">Find the first rhythm beneath the ice.</span>
               <span class="level-card__marker" aria-hidden="true">✓</span>
             </button>
-            <div class="level-card level-card--locked" aria-disabled="true">
-              <span class="level-card__number">02 <i></i> BEYOND THE RIDGE</span>
+            <button class="level-card" type="button" data-menu-action="select-level" data-level-id="white-silence" aria-pressed="false">
+              <span class="level-card__number">02 <i></i> AVAILABLE</span>
               <span class="level-card__landscape level-card__landscape--second" aria-hidden="true"><span></span></span>
               <span class="level-card__name">The White Silence</span>
-              <span class="level-card__detail">Another frontier waits to be charted.</span>
-              <span class="level-card__lock" aria-hidden="true">◇</span>
-            </div>
-            <div class="level-card level-card--locked level-card--third" aria-disabled="true">
-              <span class="level-card__number">03 <i></i> UNMAPPED</span>
+              <span class="level-card__detail">Tune through the hush of the upper shelf.</span>
+              <span class="level-card__marker" aria-hidden="true">✓</span>
+            </button>
+            <button class="level-card" type="button" data-menu-action="select-level" data-level-id="last-meridian" aria-pressed="false">
+              <span class="level-card__number">03 <i></i> AVAILABLE</span>
               <span class="level-card__landscape level-card__landscape--third" aria-hidden="true"><span></span></span>
               <span class="level-card__name">The Last Meridian</span>
-              <span class="level-card__detail">An expedition for another time.</span>
-              <span class="level-card__lock" aria-hidden="true">◇</span>
-            </div>
+              <span class="level-card__detail">Trace a new signal across the meridian.</span>
+              <span class="level-card__marker" aria-hidden="true">✓</span>
+            </button>
+            <button class="level-card" type="button" data-menu-action="select-level" data-level-id="aurora-shelf" aria-pressed="false">
+              <span class="level-card__number">04 <i></i> AVAILABLE</span>
+              <span class="level-card__landscape level-card__landscape--second" aria-hidden="true"><span></span></span>
+              <span class="level-card__name">The Aurora Shelf</span>
+              <span class="level-card__detail">Follow the northern lights to the relay.</span>
+              <span class="level-card__marker" aria-hidden="true">✓</span>
+            </button>
+            <button class="level-card" type="button" data-menu-action="select-level" data-level-id="polar-night" aria-pressed="false">
+              <span class="level-card__number">05 <i></i> AVAILABLE</span>
+              <span class="level-card__landscape level-card__landscape--third" aria-hidden="true"><span></span></span>
+              <span class="level-card__name">The Polar Night</span>
+              <span class="level-card__detail">Synchronize the final pulse in the dark.</span>
+              <span class="level-card__marker" aria-hidden="true">✓</span>
+            </button>
           </div>
 
           <button id="level-start" class="menu-button menu-button--primary level-start" type="button" data-menu-action="start">
@@ -254,7 +275,7 @@
           </button>
         </div>
 
-        <footer class="menu-footer"><span>THE BLUE EXPANSE <i></i> SECTOR 01</span><span class="menu-footer__right">FIELD CHRONOMETER READY</span></footer>
+        <footer class="menu-footer"><span id="level-footer-name">THE BLUE EXPANSE <i></i> SECTOR 01</span><span class="menu-footer__right">FIELD CHRONOMETER READY</span></footer>
       </section>
 
       <div id="info-panel" class="info-panel" hidden>

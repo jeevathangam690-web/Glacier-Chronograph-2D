@@ -1,0 +1,67 @@
+export const RELAY_LEVEL_CONFIGURATIONS = [
+  {
+    id: "blue-expanse",
+    name: "The Blue Expanse",
+    beatPeriodSeconds: 1,
+    toleranceDegrees: 15,
+    stepDegrees: 15,
+    requiredRelayIds: ["north", "east", "south"],
+    relays: [
+      { id: "north", name: "North relay", phaseOffsetDegrees: -60, position: { x: 0.34, y: 0.47 } },
+      { id: "east", name: "East relay", phaseOffsetDegrees: 120, position: { x: 0.71, y: 0.47 } },
+      { id: "south", name: "South relay", phaseOffsetDegrees: -150, position: { x: 0.64, y: 0.31 } },
+    ],
+  },
+  {
+    id: "white-silence",
+    name: "The White Silence",
+    beatPeriodSeconds: 1.1,
+    toleranceDegrees: 15,
+    stepDegrees: 15,
+    requiredRelayIds: ["north", "east", "south"],
+    relays: [
+      { id: "north", name: "North relay", phaseOffsetDegrees: 90, position: { x: 0.27, y: 0.49 } },
+      { id: "east", name: "East relay", phaseOffsetDegrees: -135, position: { x: 0.78, y: 0.48 } },
+      { id: "south", name: "South relay", phaseOffsetDegrees: 45, position: { x: 0.67, y: 0.29 } },
+    ],
+  },
+  {
+    id: "last-meridian",
+    name: "The Last Meridian",
+    beatPeriodSeconds: 0.9,
+    toleranceDegrees: 15,
+    stepDegrees: 15,
+    requiredRelayIds: ["north", "east", "south"],
+    relays: [
+      { id: "north", name: "North relay", phaseOffsetDegrees: 150, position: { x: 0.31, y: 0.5 } },
+      { id: "east", name: "East relay", phaseOffsetDegrees: -45, position: { x: 0.73, y: 0.51 } },
+      { id: "south", name: "South relay", phaseOffsetDegrees: 100, position: { x: 0.64, y: 0.34 } },
+    ],
+  },
+  {
+    id: "aurora-shelf",
+    name: "The Aurora Shelf",
+    beatPeriodSeconds: 1.2,
+    toleranceDegrees: 15,
+    stepDegrees: 15,
+    requiredRelayIds: ["north", "east", "south"],
+    relays: [
+      { id: "north", name: "North relay", phaseOffsetDegrees: -120, position: { x: 0.39, y: 0.46 } },
+      { id: "east", name: "East relay", phaseOffsetDegrees: 75, position: { x: 0.8, y: 0.49 } },
+      { id: "south", name: "South relay", phaseOffsetDegrees: -30, position: { x: 0.68, y: 0.28 } },
+    ],
+  },
+  {
+    id: "polar-night",
+    name: "The Polar Night",
+    beatPeriodSeconds: 0.8,
+    toleranceDegrees: 15,
+    stepDegrees: 15,
+    requiredRelayIds: ["north", "east", "south"],
+    relays: [
+      { id: "north", name: "North relay", phaseOffsetDegrees: 45, position: { x: 0.28, y: 0.5 } },
+      { id: "east", name: "East relay", phaseOffsetDegrees: -90, position: { x: 0.71, y: 0.5 } },
+      { id: "south", name: "South relay", phaseOffsetDegrees: 165, position: { x: 0.67, y: 0.3 } },
+    ],
+  },
+];

@@ -7,6 +7,10 @@ export class Chronograph {
     this.elapsedSeconds += deltaTime;
   }
 
+  reset() {
+    this.elapsedSeconds = 0;
+  }
+
   getDisplayTime() {
     const totalSeconds = Math.floor(this.elapsedSeconds);
     const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
