@@ -31,6 +31,7 @@ function createLevel({
   spotlight,
   hazards,
   tutorial,
+  exitRequired = false,
 }) {
   return {
     number,
@@ -46,6 +47,7 @@ function createLevel({
     spotlight,
     hazards,
     tutorial: tutorial || null,
+    exitRequired,
     requiredLaneIds: lanes.map((lane) => lane.id),
     lanes,
   };
@@ -98,7 +100,8 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       upperBridgeX: 0.77,
       upperBridgeY: 0.31,
       fissureWidthFraction: 0.034,
-      bridgeWidthFraction: 0.1,
+      bridgeWidthFraction: 0.16,
+      exit: { x: 0.72, y: 0.9 },
     },
     spotlight: {
       enabled: true,
@@ -112,11 +115,12 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       origin: { x: 0.5, y: 0.52 },
     },
     hazards: { enabled: false },
+    exitRequired: true,
     lanes: [
-      createLane("north", "North relay", 105, "western-crossing", [
+      createLane("north", "North relay", 45, "western-crossing", [
         { suffix: "a", x: 0.28, y: 0.45 },
       ]),
-      createLane("east", "East relay", -120, "eastern-crossing", [
+      createLane("east", "East relay", -60, "eastern-crossing", [
         { suffix: "a", x: 0.74, y: 0.46 },
       ]),
     ],

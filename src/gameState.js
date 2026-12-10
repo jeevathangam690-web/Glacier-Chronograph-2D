@@ -37,6 +37,7 @@ export class GameStateManager {
     this.currentLevelId = initialConfiguration.id;
     this.levelName = initialConfiguration.name;
     this.spotlightEnabled = initialConfiguration.spotlight?.enabled !== false;
+    this.exitRequired = false;
     this.completionSnapshot = null;
     this.tutorialGuide = null;
     this.relayChronograph.configure(initialConfiguration);
@@ -84,7 +85,11 @@ export class GameStateManager {
       if (this.tutorialGuide.stage === "complete") {
         this.completeCurrentLevel();
       }
-    } else if (this.levelManager && bridgeActiveNow) {
+    } else if (
+      this.levelManager &&
+      bridgeActiveNow &&
+      (!this.exitRequired || this.hasReachedExit())
+    ) {
       this.completeCurrentLevel();
     }
   }
@@ -117,7 +122,63 @@ export class GameStateManager {
   }
 
   getTutorialSnapshot() {
-    return this.tutorialGuide?.getSnapshot() || null;
+    if (this.tutorialGuide) {
+      return this.tutorialGuide.getSnapshot();
+    }
+
+    if (this.currentLevelId !== "split-icefields") {
+      return null;
+    }
+
+    const snapshot = this.relayChronograph.getSnapshot();
+    const result = snapshot.lastResult;
+
+    if (snapshot.bridgeActive) {
+      return {
+        stage: "split-exit",
+        label: "SPLIT ICEFIELDS · OBJECTIVE",
+        instruction: "Both bridges are active. Cross either bridge and reach the EXIT beacon on the far shelf.",
+      };
+    }
+
+    if (result?.success) {
+      return {
+        stage: "split-bridges",
+        label: "SPLIT ICEFIELDS · OBJECTIVE",
+        instruction: "Both relays match the master beat. Wait for the paired bridges to finish activating.",
+      };
+    }
+
+    if (result?.synchronizedCount > 0) {
+      const alignedLanes = result.lanes
+        .filter((lane) => lane.required && lane.synchronized)
+        .map((lane) => lane.name);
+      const remainingLanes = result.lanes
+        .filter((lane) => lane.required && !lane.synchronized)
+        .map((lane) => lane.name);
+
+      return {
+        stage: "split-partial",
+        label: "SPLIT ICEFIELDS · OBJECTIVE",
+        instruction: `${alignedLanes.join(", ")} is aligned; ${remainingLanes.join(", ")} still needs tuning. Wait for its relay to enter the spotlight, then adjust it. Both lanes must match before the bridges activate.`,
+      };
+    }
+
+    return {
+      stage: "split-intro",
+      label: "SPLIT ICEFIELDS · OBJECTIVE",
+      instruction: "Two independent lanes share one master beat. Switch lanes in the panel, wait for the spotlight to reveal each relay, tune both within ±18°, then test synchronization.",
+    };
+  }
+
+  hasReachedExit() {
+    const exitPosition = this.level.getExitPosition(this.width, this.height);
+
+    return exitPosition !== null &&
+      Math.hypot(
+        this.player.x - exitPosition.x,
+        this.player.y - exitPosition.y,
+      ) <= Math.max(26, Math.min(this.width, this.height) * 0.045);
   }
 
   notifyChronographOpened() {
@@ -233,6 +294,7 @@ export class GameStateManager {
     this.relayChronograph.configure(configuration);
     this.level.configure(configuration.map);
     this.spotlightEnabled = configuration.spotlight?.enabled !== false;
+    this.exitRequired = configuration.exitRequired;
     this.spotlight?.configure(configuration.spotlight || {});
     this.hazards?.configure(
       configuration.hazards,

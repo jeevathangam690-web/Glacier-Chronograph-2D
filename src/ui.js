@@ -236,6 +236,10 @@ export class GameUI {
       "synchronize-relay",
       "bridge-activating",
       "cross-bridge",
+      "split-intro",
+      "split-partial",
+      "split-bridges",
+      "split-exit",
     ].includes(snapshot?.stage);
     this.chronographTutorialNote.hidden = !showNote;
 
@@ -494,8 +498,11 @@ export class GameUI {
     const unsynchronizedNames = result.lanes
       .filter((lane) => lane.required && !lane.synchronized)
       .map((lane) => lane.name);
+    const laneNoun = result.laneCount === 1 ? "lane" : "lanes";
+    const synchronizedVerb = result.synchronizedCount === 1 ? "is" : "are";
     feedback.textContent =
-      `${result.synchronizedCount} of ${result.laneCount} required lanes are within ` +
+      `${result.synchronizedCount} of ${result.laneCount} required ${laneNoun} ` +
+      `${synchronizedVerb} within ` +
       `±${result.toleranceDegrees}°. Bridge remains inactive. ${unsynchronizedNames.join(", ")} ` +
       `${unsynchronizedNames.length === 1 ? "is" : "are"} out of phase.`;
   }
@@ -751,6 +758,7 @@ export class GameUI {
 
     const isComplete = gameState.status === "completed";
     const isTutorial = Boolean(gameState.tutorialGuide);
+    const usesExit = isTutorial || gameState.exitRequired;
     const level = this.levelManager.getLevel(gameState.currentLevelId);
     const nextLevelId = this.levelManager.getNextLevelId(gameState.currentLevelId);
     const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
@@ -758,13 +766,17 @@ export class GameUI {
       ? `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
       : "CHRONOGRAPH RESET REQUIRED";
     this.resultTitle.textContent = isComplete
-      ? isTutorial ? `${level.name} complete` : "The bridge is active"
+      ? usesExit ? `${level.name} complete` : "The bridge is active"
       : "Chronograph destabilized";
     this.resultMessage.textContent = isComplete
       ? isTutorial
         ? nextLevel
           ? `You synchronized the Master Relay and reached the exit. ${nextLevel.name} is unlocked.`
           : "You synchronized the Master Relay and reached the exit. All five expeditions are complete."
+        : gameState.exitRequired
+          ? nextLevel
+            ? `Both relay lanes are synchronized, and you reached the exit. ${nextLevel.name} is unlocked.`
+            : "Both relay lanes are synchronized, and you reached the exit. All five expeditions are complete."
         : nextLevel
           ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
           : "All five expeditions are complete. The master chronograph is synchronized."
@@ -790,7 +802,8 @@ export class GameUI {
       return;
     }
 
-    const stepText = `FIELD GUIDE · STEP ${snapshot.progress} OF ${snapshot.total}`;
+    const stepText = snapshot.label ||
+      `FIELD GUIDE · STEP ${snapshot.progress} OF ${snapshot.total}`;
 
     if (this.tutorialHintStep.textContent !== stepText) {
       this.tutorialHintStep.textContent = stepText;
