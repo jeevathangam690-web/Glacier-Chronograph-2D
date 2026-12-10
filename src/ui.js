@@ -21,6 +21,8 @@ export class GameUI {
     this.pauseHandler = null;
     this.startHandler = null;
     this.relayChronograph = null;
+    this.laneInteractionHandler = () => true;
+    this.gameState = null;
     this.lastPanelTrigger = null;
     this.selectedLevelId = "blue-expanse";
     this.laneMarkupSignature = "";
@@ -55,6 +57,10 @@ export class GameUI {
     this.relayChronograph = relayChronograph;
   }
 
+  setLaneInteractionHandler(handler) {
+    this.laneInteractionHandler = handler;
+  }
+
   handleChronographClick(event) {
     const laneButton = event.target.closest("[data-lane-action]");
 
@@ -62,6 +68,10 @@ export class GameUI {
       if (laneButton.dataset.laneAction === "select") {
         this.selectLane(laneButton.dataset.laneId);
       } else if (laneButton.dataset.laneAction === "adjust") {
+        if (!this.laneInteractionHandler(laneButton.dataset.laneId)) {
+          return;
+        }
+
         this.relayChronograph.adjustLane(
           laneButton.dataset.laneId,
           Number(laneButton.dataset.steps),
@@ -96,6 +106,11 @@ export class GameUI {
 
   handleChronographInput(event) {
     if (event.target.matches(".lane-phase-input")) {
+      if (!this.laneInteractionHandler(event.target.dataset.laneId)) {
+        this.renderChronographPanel();
+        return;
+      }
+
       this.relayChronograph.setLaneOffset(
         event.target.dataset.laneId,
         Number(event.target.value),
@@ -150,7 +165,8 @@ export class GameUI {
       return;
     }
 
-    const snapshot = this.relayChronograph.getSnapshot();
+    const snapshot = this.gameState?.getRelaySnapshot() ||
+      this.relayChronograph.getSnapshot();
     const phase = Math.floor(snapshot.beatPhaseDegrees).toString().padStart(3, "0");
     const intensity = Math.exp(-snapshot.beatProgress * 5);
 
@@ -203,7 +219,9 @@ export class GameUI {
       tabPhase.className = "lane-tab__phase";
       const tabStatus = document.createElement("span");
       tabStatus.className = "lane-tab__status";
-      tab.append(tabName, tabPhase, tabStatus);
+      const tabVisibility = document.createElement("span");
+      tabVisibility.className = "lane-tab__visibility";
+      tab.append(tabName, tabPhase, tabStatus, tabVisibility);
       this.laneSwitcher.append(tab);
 
       const timelineRow = document.createElement("div");
@@ -312,13 +330,17 @@ export class GameUI {
       increment.setAttribute("aria-label", `Increase ${lane.name} phase offset`);
       increment.textContent = "+";
       controls.append(decrement, label, input, increment);
-      panel.append(panelHeading, targetList, controls);
+      const hint = document.createElement("span");
+      hint.className = "lane-adjustment__hint";
+      hint.textContent = "Phase controls engage when this lane enters the spotlight.";
+      panel.append(panelHeading, targetList, controls, hint);
       this.lanePanels.append(panel);
 
       this.laneElements.set(lane.id, {
         tab,
         tabPhase,
         tabStatus,
+        tabVisibility,
         timelineRow,
         timelineStatus,
         masterRunner,
@@ -328,6 +350,8 @@ export class GameUI {
         phaseValue,
         status,
         input,
+        decrement,
+        increment,
         targetChips,
       });
     });
@@ -340,28 +364,36 @@ export class GameUI {
       const laneStatus = lane.required
         ? lane.synchronized ? "ALIGNED" : "OUT OF PHASE"
         : "OPTIONAL";
+      const visibilityStatus = lane.illuminated ? "IN LIGHT" : "IN SHADOW";
 
       elements.tab.setAttribute("aria-selected", String(lane.id === snapshot.selectedLaneId));
       elements.tab.tabIndex = lane.id === snapshot.selectedLaneId ? 0 : -1;
       elements.tabPhase.textContent = `${signedValue}°`;
       elements.tabStatus.textContent = laneStatus;
+      elements.tabVisibility.textContent = visibilityStatus;
       elements.tab.classList.toggle("is-selected", lane.id === snapshot.selectedLaneId);
       elements.tab.classList.toggle("is-synchronized", lane.synchronized);
       elements.tab.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
+      elements.tab.classList.toggle("is-illuminated", lane.illuminated);
 
       elements.timelineRow.classList.toggle("is-synchronized", lane.synchronized);
       elements.timelineRow.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
+      elements.timelineRow.classList.toggle("is-illuminated", lane.illuminated);
       elements.timelineStatus.textContent = laneStatus;
       elements.masterRunner.style.left = `${snapshot.beatProgress * 100}%`;
       elements.panel.hidden = lane.id !== snapshot.selectedLaneId;
+      elements.panel.dataset.illuminated = String(lane.illuminated);
       elements.title.textContent = lane.name;
       elements.phaseValue.textContent = `${signedValue}°`;
-      elements.status.textContent = laneStatus;
+      elements.status.textContent = `${laneStatus} · ${visibilityStatus}`;
       elements.status.classList.toggle("is-synchronized", lane.synchronized);
       elements.status.classList.toggle("is-unsynchronized", lane.required && !lane.synchronized);
       elements.input.value = String(lane.phaseOffsetDegrees);
       elements.input.step = String(snapshot.stepDegrees);
       elements.input.setAttribute("aria-valuetext", `${signedValue} degrees`);
+      elements.input.disabled = !lane.illuminated;
+      elements.decrement.disabled = !lane.illuminated;
+      elements.increment.disabled = !lane.illuminated;
 
       for (const [targetIndex, target] of lane.targets.entries()) {
         const marker = elements.markers.get(target.id);
@@ -369,8 +401,11 @@ export class GameUI {
         marker.style.left = `${Math.min(98, Math.max(2, target.phaseDegrees / 360 * 100))}%`;
         marker.style.top = `${((targetIndex + 1) / (lane.targets.length + 1)) * 100}%`;
         marker.classList.toggle("is-synchronized", target.synchronized);
+        marker.classList.toggle("is-illuminated", target.illuminated);
         chip.classList.toggle("is-synchronized", target.synchronized);
         chip.classList.toggle("is-unsynchronized", target.required && !target.synchronized);
+        chip.classList.toggle("is-illuminated", target.illuminated);
+        chip.classList.toggle("is-hidden", !target.illuminated);
       }
     }
   }
@@ -509,6 +544,8 @@ export class GameUI {
   }
 
   update(gameState) {
+    this.gameState = gameState;
+
     if (this.mode !== "game") {
       return;
     }

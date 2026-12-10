@@ -7,6 +7,7 @@ import { Collision } from "./collision.js";
 import { GameUI } from "./ui.js";
 import { RelayChronograph } from "./relayChronograph.js";
 import { RELAY_LEVEL_CONFIGURATIONS } from "./relayConfigurations.js";
+import { Spotlight } from "./spotlight.js";
 
 const canvas = document.querySelector("#game-canvas");
 
@@ -19,6 +20,7 @@ const controls = new PlayerControls(canvas);
 const level = new GlacierLevel();
 const chronograph = new Chronograph();
 const relayChronograph = new RelayChronograph(RELAY_LEVEL_CONFIGURATIONS[0]);
+const spotlight = new Spotlight(RELAY_LEVEL_CONFIGURATIONS[0].spotlight);
 const collision = new Collision();
 ui.setRelayChronograph(relayChronograph);
 const gameState = new GameStateManager({
@@ -26,6 +28,7 @@ const gameState = new GameStateManager({
   level,
   chronograph,
   relayChronograph,
+  spotlight,
   relayConfigurations: RELAY_LEVEL_CONFIGURATIONS,
   collision,
 });
@@ -34,17 +37,24 @@ const engine = new GameEngine({ canvas, gameState, ui, level });
 ui.setPauseHandler(() => gameState.togglePause());
 ui.setStartHandler((levelId) => gameState.start(levelId));
 controls.setWorldClickHandler((position) => {
-  const laneId = gameState.selectLaneAt(position.x, position.y);
+  const selection = gameState.selectLaneAt(position.x, position.y);
 
-  if (!laneId) {
+  if (!selection) {
     return false;
   }
 
-  ui.selectLane(laneId, true);
+  if (selection.laneId) {
+    ui.selectLane(selection.laneId, true);
+  }
+
   return true;
 });
 controls.setRelayActionHandler(({ action, steps }) => {
   if (action === "adjust") {
+    if (!gameState.canAdjustLane(relayChronograph.selectedLaneId)) {
+      return;
+    }
+
     relayChronograph.adjustSelectedLane(steps);
   } else {
     relayChronograph.cycleSelectedLane(steps);
@@ -52,6 +62,7 @@ controls.setRelayActionHandler(({ action, steps }) => {
 
   ui.refreshChronographPanel();
 });
+ui.setLaneInteractionHandler((laneId) => gameState.canAdjustLane(laneId));
 controls.setActiveHandler(() => ui.mode === "game" && gameState.status === "running");
 controls.setPauseHandler(() => {
   if (ui.mode === "game") {

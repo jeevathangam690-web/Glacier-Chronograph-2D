@@ -1922,6 +1922,16 @@ button.level-card:hover {
   box-shadow: 0 0 8px rgb(165 229 199 / 85%);
 }
 
+.lane-timeline-row__target.is-illuminated {
+  width: 8px;
+  height: 8px;
+  border-color: #e4fff5;
+}
+
+.lane-timeline-row.is-illuminated .lane-timeline-row__status {
+  text-shadow: 0 0 6px rgb(158 236 224 / 50%);
+}
+
 .relay-timeline__labels {
   display: flex;
   justify-content: space-between;
@@ -1983,7 +1993,7 @@ button.level-card:hover {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   align-items: center;
   gap: 3px 5px;
   padding: 7px 8px;
@@ -2012,7 +2022,7 @@ button.level-card:hover {
 
 .lane-tab__phase {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1 / span 3;
   color: #eef9f8;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
@@ -2023,6 +2033,16 @@ button.level-card:hover {
   color: #e2bd91;
   font-size: 6px;
   letter-spacing: 0.08em;
+}
+
+.lane-tab__visibility {
+  color: #7899a1;
+  font-size: 5px;
+  letter-spacing: 0.08em;
+}
+
+.lane-tab.is-illuminated .lane-tab__visibility {
+  color: #9cdbcf;
 }
 
 .lane-tab.is-synchronized .lane-tab__status {
@@ -2090,6 +2110,17 @@ button.level-card:hover {
   color: #efc994;
 }
 
+.lane-adjustment__hint {
+  display: block;
+  margin-top: 6px;
+  color: #7899a1;
+  font-size: 7px;
+}
+
+.lane-adjustment[data-illuminated="true"] .lane-adjustment__hint {
+  display: none;
+}
+
 .lane-targets {
   display: flex;
   flex-wrap: wrap;
@@ -2114,6 +2145,10 @@ button.level-card:hover {
 
 .lane-target-chip.is-unsynchronized {
   color: #efc994;
+}
+
+.lane-target-chip.is-hidden {
+  opacity: 0.48;
 }
 
 .lane-adjustment__controls {
@@ -2143,6 +2178,13 @@ button.level-card:hover {
   background: rgb(121 179 188 / 19%);
 }
 
+.relay-step:disabled {
+  border-color: rgb(170 218 222 / 10%);
+  background: rgb(121 179 188 / 3%);
+  color: #59747b;
+  cursor: not-allowed;
+}
+
 .lane-phase-input,
 #tolerance-range {
   width: 100%;
@@ -2151,6 +2193,11 @@ button.level-card:hover {
   appearance: none;
   background: transparent;
   cursor: pointer;
+}
+
+.lane-phase-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
 }
 
 .lane-phase-input::-webkit-slider-runnable-track,

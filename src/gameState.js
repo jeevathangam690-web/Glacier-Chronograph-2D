@@ -6,6 +6,7 @@ export class GameStateManager {
     level,
     chronograph,
     relayChronograph,
+    spotlight,
     relayConfigurations,
     collision,
   }) {
@@ -13,6 +14,7 @@ export class GameStateManager {
     this.level = level;
     this.chronograph = chronograph;
     this.relayChronograph = relayChronograph;
+    this.spotlight = spotlight;
     this.relayConfigurations = new Map(
       relayConfigurations.map((configuration) => [configuration.id, configuration]),
     );
@@ -30,6 +32,7 @@ export class GameStateManager {
     this.currentLevelId = initialConfiguration.id;
     this.levelName = initialConfiguration.name;
     this.relayChronograph.configure(initialConfiguration);
+    this.spotlight?.configure(initialConfiguration.spotlight || {});
   }
 
   update(deltaTime) {
@@ -37,6 +40,7 @@ export class GameStateManager {
       return;
     }
 
+    this.spotlight?.update(deltaTime);
     this.player.update(
       deltaTime,
       this.controls,
@@ -56,7 +60,7 @@ export class GameStateManager {
     const nodes = this.level.getRelayNodes(
       this.width,
       this.height,
-      this.relayChronograph.getSnapshot().relays,
+      this.getRelaySnapshot().relays,
     );
     const hitRadius = Math.max(18, Math.min(this.width, this.height) * 0.035);
     const selectedNode = nodes.find((node) => Math.hypot(node.x - x, node.y - y) <= hitRadius);
@@ -65,7 +69,45 @@ export class GameStateManager {
       return null;
     }
 
-    return this.relayChronograph.selectLane(selectedNode.laneId);
+    if (!selectedNode.illuminated) {
+      return { laneId: null, blocked: true };
+    }
+
+    return {
+      laneId: this.relayChronograph.selectLane(selectedNode.laneId),
+      blocked: false,
+    };
+  }
+
+  getRelaySnapshot() {
+    const snapshot = this.relayChronograph.getSnapshot();
+    const nodes = this.level.getRelayNodes(this.width, this.height, snapshot.relays);
+    const illuminationByTarget = new Map(
+      nodes.map((node) => [
+        node.id,
+        !this.spotlight || this.spotlight.isIlluminated(node.x, node.y, this.width, this.height),
+      ]),
+    );
+
+    for (const relay of snapshot.relays) {
+      relay.illuminated = illuminationByTarget.get(relay.id) || false;
+    }
+
+    for (const lane of snapshot.lanes) {
+      for (const target of lane.targets) {
+        target.illuminated = illuminationByTarget.get(target.id) || false;
+      }
+
+      lane.illuminated = lane.targets.length > 0 &&
+        lane.targets.every((target) => target.illuminated);
+    }
+
+    return snapshot;
+  }
+
+  canAdjustLane(laneId) {
+    return this.getRelaySnapshot().lanes
+      .some((lane) => lane.id === laneId && lane.illuminated);
   }
 
   resize(width, height) {
@@ -91,6 +133,7 @@ export class GameStateManager {
     }
 
     this.relayChronograph.configure(configuration);
+    this.spotlight?.configure(configuration.spotlight || {});
     this.chronograph.reset();
     this.currentLevelId = configuration.id;
     this.levelName = configuration.name;

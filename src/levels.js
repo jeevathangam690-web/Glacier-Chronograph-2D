@@ -193,24 +193,25 @@ export class GlacierLevel {
       const radius = Math.max(10, layout.scale * 0.019);
       const pulse = 0.96 + Math.sin(relayState.beatPhaseDegrees * Math.PI / 180) * 0.055;
       const aligned = relay.laneSynchronized;
+      const illuminated = relay.illuminated;
       const color = aligned ? "#9de8d0" : "#f0b879";
       const glow = aligned ? "rgba(102, 237, 199, 0.5)" : "rgba(239, 169, 104, 0.42)";
       const selected = relay.laneId === relayState.selectedLaneId;
 
       context.save();
       context.shadowColor = glow;
-      context.shadowBlur = selected ? radius * 1.4 : radius * 0.75;
+      context.shadowBlur = illuminated ? selected ? radius * 1.4 : radius * 0.75 : 0;
       context.fillStyle = "rgba(6, 28, 43, 0.86)";
       context.beginPath();
       context.arc(relay.x, relay.y, radius * 1.25, 0, Math.PI * 2);
       context.fill();
       context.shadowBlur = 0;
-      context.strokeStyle = selected ? "#e4fff5" : color;
+      context.strokeStyle = illuminated && selected ? "#e4fff5" : color;
       context.lineWidth = selected ? 2 : 1.3;
       context.beginPath();
       context.arc(relay.x, relay.y, radius * pulse, 0, Math.PI * 2);
       context.stroke();
-      context.globalAlpha = aligned ? 0.9 : 0.82;
+      context.globalAlpha = illuminated ? aligned ? 0.9 : 0.82 : 0.35;
       context.fillStyle = color;
       context.beginPath();
       context.arc(relay.x, relay.y, radius * 0.42 * pulse, 0, Math.PI * 2);
@@ -227,7 +228,9 @@ export class GlacierLevel {
         context.setLineDash([]);
       }
 
-      context.fillStyle = selected ? "#e4f8f2" : "rgba(205, 232, 232, 0.88)";
+      context.fillStyle = illuminated
+        ? selected ? "#e4f8f2" : "rgba(205, 232, 232, 0.88)"
+        : "rgba(156, 185, 190, 0.42)";
       context.font = `600 ${Math.max(7, layout.scale * 0.009)}px Segoe UI, sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "top";

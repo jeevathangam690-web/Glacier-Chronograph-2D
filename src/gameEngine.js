@@ -50,12 +50,9 @@ export class GameEngine {
 
   render() {
     this.context.clearRect(0, 0, this.width, this.height);
-    this.level.draw(
-      this.context,
-      this.width,
-      this.height,
-      this.gameState.relayChronograph.getSnapshot(),
-    );
+    const relayState = this.gameState.getRelaySnapshot();
+    this.level.draw(this.context, this.width, this.height, relayState);
+    this.gameState.spotlight?.draw(this.context, this.width, this.height);
     this.drawPlayer();
     this.ui.update(this.gameState);
   }
