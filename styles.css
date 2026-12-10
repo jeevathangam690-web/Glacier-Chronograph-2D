@@ -339,6 +339,40 @@ a {
   color: #8bc6ce;
 }
 
+.tutorial-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 76px;
+  left: 50%;
+  width: min(460px, calc(100% - 36px));
+  padding: 14px 17px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(183 230 232 / 25%);
+  border-radius: 5px;
+  background: linear-gradient(145deg, rgb(8 31 44 / 94%), rgb(5 23 37 / 94%));
+  box-shadow: 0 14px 45px rgb(1 13 22 / 35%);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
+
+.tutorial-hint[hidden] {
+  display: none;
+}
+
+.tutorial-hint__step {
+  color: #a4dfe0;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.tutorial-hint p {
+  margin: 6px 0 0;
+  color: #e2eff0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .pause-overlay {
   position: absolute;
   inset: 0;
@@ -419,6 +453,35 @@ a {
   color: #a9c1c7;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.expedition-result__time {
+  display: grid;
+  gap: 5px;
+  width: fit-content;
+  min-width: 138px;
+  margin: 20px auto 0;
+  padding: 11px 20px;
+  border: 1px solid rgb(177 231 226 / 20%);
+  border-radius: 4px;
+  background: rgb(128 202 203 / 6%);
+}
+
+.expedition-result__time[hidden] {
+  display: none;
+}
+
+.expedition-result__time span {
+  color: #95bbc1;
+  font-size: 8px;
+  letter-spacing: 0.15em;
+}
+
+.expedition-result__time strong {
+  color: #e4faf2;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
 }
 
 .expedition-result__actions {
@@ -1823,6 +1886,20 @@ button.level-card:disabled:hover {
 .chronograph-panel__close:hover {
   background: rgb(133 191 199 / 18%);
   color: #fff;
+}
+
+.chronograph-tutorial-note {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-left: 2px solid #8ccfd0;
+  background: rgb(137 211 209 / 8%);
+  color: #d7edeb;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.chronograph-tutorial-note[hidden] {
+  display: none;
 }
 
 .master-beat {

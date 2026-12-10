@@ -1,4 +1,5 @@
 import { Player } from "./player.js";
+import { TutorialGuide } from "./tutorialGuide.js";
 
 export class GameStateManager {
   constructor({
@@ -37,6 +38,7 @@ export class GameStateManager {
     this.levelName = initialConfiguration.name;
     this.spotlightEnabled = initialConfiguration.spotlight?.enabled !== false;
     this.completionSnapshot = null;
+    this.tutorialGuide = null;
     this.relayChronograph.configure(initialConfiguration);
     this.spotlight?.configure(initialConfiguration.spotlight || {});
   }
@@ -74,10 +76,52 @@ export class GameStateManager {
     this.chronograph.update(deltaTime);
     this.relayChronograph.update(deltaTime);
 
-    if (this.levelManager && this.relayChronograph.isBridgeActive()) {
-      this.completionSnapshot = this.levelManager.completeLevel(this.currentLevelId);
-      this.status = "completed";
+    const bridgeActiveNow = this.relayChronograph.isBridgeActive();
+
+    if (this.tutorialGuide) {
+      this.updateTutorialGuide(bridgeActiveNow);
+
+      if (this.tutorialGuide.stage === "complete") {
+        this.completeCurrentLevel();
+      }
+    } else if (this.levelManager && bridgeActiveNow) {
+      this.completeCurrentLevel();
     }
+  }
+
+  completeCurrentLevel() {
+    if (this.status === "completed") {
+      return;
+    }
+
+    this.completionSnapshot = this.levelManager?.completeLevel(this.currentLevelId) || null;
+    this.status = "completed";
+  }
+
+  updateTutorialGuide(bridgeActive) {
+    const relaySnapshot = this.relayChronograph.getSnapshot();
+    const relayNodes = this.level.getRelayNodes(
+      this.width,
+      this.height,
+      relaySnapshot.relays,
+    );
+    const relayPosition = relayNodes.find((relay) => relay.id === this.tutorialGuide.relayId);
+
+    this.tutorialGuide.update({
+      player: this.player,
+      relayPosition,
+      exitPosition: this.level.getExitPosition(this.width, this.height),
+      bridgeActive,
+      worldScale: Math.min(this.width, this.height),
+    });
+  }
+
+  getTutorialSnapshot() {
+    return this.tutorialGuide?.getSnapshot() || null;
+  }
+
+  notifyChronographOpened() {
+    this.tutorialGuide?.chronographOpened();
   }
 
   get hazardEnabled() {
@@ -94,6 +138,8 @@ export class GameStateManager {
   }
 
   handleRelayTestResult(result) {
+    this.tutorialGuide?.synchronizationTested(result);
+
     if (result.limitReached) {
       this.status = "failed";
     }
@@ -196,6 +242,9 @@ export class GameStateManager {
     this.chronograph.reset();
     this.currentLevelId = configuration.id;
     this.levelName = configuration.name;
+    this.tutorialGuide = configuration.tutorial
+      ? new TutorialGuide(configuration.tutorial)
+      : null;
     this.completionSnapshot = null;
     this.player.setPosition(this.width * 0.56, this.height * 0.52);
     this.collision.constrainCircle(this.player, this.level.getBounds(this.width, this.height));

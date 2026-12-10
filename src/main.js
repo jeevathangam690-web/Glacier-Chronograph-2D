@@ -50,6 +50,7 @@ const engine = new GameEngine({ canvas, gameState, ui, level });
 ui.setPauseHandler(() => gameState.togglePause());
 ui.setStartHandler((levelId) => gameState.start(levelId));
 ui.setRelayTestHandler((result) => gameState.handleRelayTestResult(result));
+ui.setTutorialOpenHandler(() => gameState.notifyChronographOpened());
 controls.setWorldClickHandler((position) => {
   const selection = gameState.selectLaneAt(position.x, position.y);
 

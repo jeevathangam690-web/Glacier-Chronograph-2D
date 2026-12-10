@@ -1,7 +1,8 @@
 function createLane(id, name, phaseOffsetDegrees, bridgeId, targetPositions) {
+  const relayName = /\s+relay$/i.test(name) ? name : `${name} relay`;
   const targets = targetPositions.map(({ suffix, x, y }) => ({
     id: `${id}-${suffix}`,
-    name: `${name} relay ${suffix.toUpperCase()}`,
+    name: `${relayName} ${suffix.toUpperCase()}`,
     position: { x, y },
   }));
 
@@ -29,6 +30,7 @@ function createLevel({
   map,
   spotlight,
   hazards,
+  tutorial,
 }) {
   return {
     number,
@@ -43,6 +45,7 @@ function createLevel({
     map,
     spotlight,
     hazards,
+    tutorial: tutorial || null,
     requiredLaneIds: lanes.map((lane) => lane.id),
     lanes,
   };
@@ -54,7 +57,7 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     id: "frozen-beginnings",
     name: "Frozen Beginnings",
     difficulty: "Easy",
-    description: "A quiet tutorial chamber to learn the master beat and align your first relay.",
+    description: "Learn the master beat, align one relay, and cross your first crevasse bridge.",
     beatPeriodSeconds: 1.3,
     toleranceDegrees: 30,
     map: {
@@ -67,11 +70,13 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       upperBridgeY: 0.32,
       fissureWidthFraction: 0.026,
       bridgeWidthFraction: 0.11,
+      exit: { x: 0.5, y: 0.9 },
     },
     spotlight: { enabled: false },
     hazards: { enabled: false },
+    tutorial: { relayId: "assembly-one-a" },
     lanes: [
-      createLane("assembly-one", "Master relay", 90, "western-crossing", [
+      createLane("assembly-one", "Master relay", 60, "western-crossing", [
         { suffix: "a", x: 0.49, y: 0.42 },
       ]),
     ],

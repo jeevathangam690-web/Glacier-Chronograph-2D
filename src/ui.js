@@ -19,10 +19,16 @@ export class GameUI {
     this.resultEyebrow = document.querySelector("#expedition-result-eyebrow");
     this.resultTitle = document.querySelector("#expedition-result-title");
     this.resultMessage = document.querySelector("#expedition-result-message");
+    this.resultTime = document.querySelector("#expedition-result-time");
+    this.resultTimeContainer = document.querySelector(".expedition-result__time");
     this.resultContinue = document.querySelector("#expedition-continue");
+    this.tutorialHint = document.querySelector("#tutorial-hint");
+    this.tutorialHintStep = document.querySelector("#tutorial-hint-step");
+    this.tutorialHintInstruction = document.querySelector("#tutorial-hint-instruction");
     this.infoPanel = document.querySelector("#info-panel");
     this.chronographOpenButton = document.querySelector("#chronograph-open");
     this.chronographPanel = document.querySelector("#chronograph-panel");
+    this.chronographTutorialNote = document.querySelector("#chronograph-tutorial-note");
     this.laneSwitcher = document.querySelector("#lane-switcher");
     this.laneTimelineRows = document.querySelector("#lane-timeline-rows");
     this.lanePanels = document.querySelector("#lane-panels");
@@ -30,6 +36,7 @@ export class GameUI {
     this.pauseHandler = null;
     this.startHandler = null;
     this.relayTestHandler = null;
+    this.tutorialOpenHandler = null;
     this.relayChronograph = null;
     this.laneInteractionHandler = () => true;
     this.gameState = null;
@@ -66,6 +73,10 @@ export class GameUI {
 
   setRelayTestHandler(handler) {
     this.relayTestHandler = handler;
+  }
+
+  setTutorialOpenHandler(handler) {
+    this.tutorialOpenHandler = handler;
   }
 
   setLevelManager(levelManager) {
@@ -148,6 +159,7 @@ export class GameUI {
   openChronographPanel() {
     this.chronographPanel.hidden = false;
     this.chronographOpenButton.setAttribute("aria-expanded", "true");
+    this.tutorialOpenHandler?.();
     this.renderChronographPanel();
     this.chronographPanel.querySelector(".chronograph-panel__close").focus();
   }
@@ -158,6 +170,7 @@ export class GameUI {
     if (openPanel) {
       this.chronographPanel.hidden = false;
       this.chronographOpenButton.setAttribute("aria-expanded", "true");
+      this.tutorialOpenHandler?.();
       this.chronographPanel.querySelector(".chronograph-panel__close").focus();
     }
 
@@ -214,6 +227,21 @@ export class GameUI {
 
     this.renderLanes(snapshot);
     this.renderSynchronizationFeedback(snapshot);
+    this.updateChronographTutorialNote();
+  }
+
+  updateChronographTutorialNote() {
+    const snapshot = this.gameState?.getTutorialSnapshot();
+    const showNote = [
+      "synchronize-relay",
+      "bridge-activating",
+      "cross-bridge",
+    ].includes(snapshot?.stage);
+    this.chronographTutorialNote.hidden = !showNote;
+
+    if (showNote && this.chronographTutorialNote.textContent !== snapshot.instruction) {
+      this.chronographTutorialNote.textContent = snapshot.instruction;
+    }
   }
 
   ensureLaneMarkup(snapshot) {
@@ -708,6 +736,7 @@ export class GameUI {
     this.pauseOverlay.hidden = !isPaused;
     this.updateHazardStatus(gameState.getHazardSnapshot());
     this.updateExpeditionResult(gameState);
+    this.updateTutorialHint(gameState);
 
     if (!this.chronographPanel.hidden) {
       this.renderChronographPanel();
@@ -721,6 +750,7 @@ export class GameUI {
     }
 
     const isComplete = gameState.status === "completed";
+    const isTutorial = Boolean(gameState.tutorialGuide);
     const level = this.levelManager.getLevel(gameState.currentLevelId);
     const nextLevelId = this.levelManager.getNextLevelId(gameState.currentLevelId);
     const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
@@ -728,19 +758,47 @@ export class GameUI {
       ? `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
       : "CHRONOGRAPH RESET REQUIRED";
     this.resultTitle.textContent = isComplete
-      ? "The bridge is active"
+      ? isTutorial ? `${level.name} complete` : "The bridge is active"
       : "Chronograph destabilized";
     this.resultMessage.textContent = isComplete
-      ? nextLevel
-        ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
-        : "All five expeditions are complete. The master chronograph is synchronized."
+      ? isTutorial
+        ? nextLevel
+          ? `You synchronized the Master Relay and reached the exit. ${nextLevel.name} is unlocked.`
+          : "You synchronized the Master Relay and reached the exit. All five expeditions are complete."
+        : nextLevel
+          ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
+          : "All five expeditions are complete. The master chronograph is synchronized."
       : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
+    this.resultTime.textContent = gameState.chronograph.getDisplayTime();
+    this.resultTimeContainer.hidden = !isComplete;
     this.resultContinue.hidden = !isComplete || !nextLevel;
     this.resultContinue.textContent = nextLevel
       ? `Continue to ${nextLevel.name}`
       : "Expedition complete";
     this.resultContinue.disabled = !nextLevel;
     this.expeditionResult.hidden = false;
+  }
+
+  updateTutorialHint(gameState) {
+    const snapshot = gameState.getTutorialSnapshot();
+    const isVisible = Boolean(
+      snapshot && gameState.status === "running" && this.mode === "game",
+    );
+    this.tutorialHint.hidden = !isVisible;
+
+    if (!isVisible) {
+      return;
+    }
+
+    const stepText = `FIELD GUIDE · STEP ${snapshot.progress} OF ${snapshot.total}`;
+
+    if (this.tutorialHintStep.textContent !== stepText) {
+      this.tutorialHintStep.textContent = stepText;
+    }
+
+    if (this.tutorialHintInstruction.textContent !== snapshot.instruction) {
+      this.tutorialHintInstruction.textContent = snapshot.instruction;
+    }
   }
 
   updateHazardStatus(snapshot) {

@@ -1,21 +1,24 @@
+const DEFAULT_MAP_CONFIGURATION = {
+  variant: "default",
+  bridgeCount: 3,
+  crossingY: 0.64,
+  westernBridgeX: 0.34,
+  easternBridgeX: 0.71,
+  upperBridgeX: 0.77,
+  upperBridgeY: 0.31,
+  fissureWidthFraction: 0.038,
+  bridgeWidthFraction: 0.095,
+  exit: null,
+};
+
 export class GlacierLevel {
   constructor() {
     this.mapLayout = null;
-    this.mapConfiguration = {
-      variant: "default",
-      bridgeCount: 3,
-      crossingY: 0.64,
-      westernBridgeX: 0.34,
-      easternBridgeX: 0.71,
-      upperBridgeX: 0.77,
-      upperBridgeY: 0.31,
-      fissureWidthFraction: 0.038,
-      bridgeWidthFraction: 0.095,
-    };
+    this.mapConfiguration = { ...DEFAULT_MAP_CONFIGURATION };
   }
 
   configure(configuration = {}) {
-    const nextConfiguration = { ...this.mapConfiguration, ...configuration };
+    const nextConfiguration = { ...DEFAULT_MAP_CONFIGURATION, ...configuration };
 
     if (!Number.isInteger(nextConfiguration.bridgeCount) ||
       nextConfiguration.bridgeCount < 1 ||
@@ -36,6 +39,18 @@ export class GlacierLevel {
         nextConfiguration[key] >= 1) {
         throw new RangeError(`Map setting ${key} must be a positive normalized value below 1.`);
       }
+    }
+
+    if (nextConfiguration.exit !== null && (
+      !nextConfiguration.exit ||
+      !Number.isFinite(nextConfiguration.exit.x) ||
+      !Number.isFinite(nextConfiguration.exit.y) ||
+      nextConfiguration.exit.x < 0 ||
+      nextConfiguration.exit.x > 1 ||
+      nextConfiguration.exit.y < 0 ||
+      nextConfiguration.exit.y > 1
+    )) {
+      throw new RangeError("An exit must use normalized map coordinates between 0 and 1.");
     }
 
     this.mapConfiguration = nextConfiguration;
@@ -62,6 +77,8 @@ export class GlacierLevel {
     const bounds = this.getBounds(width, height);
     const scale = Math.min(width, height);
     const mapConfiguration = this.mapConfiguration;
+    const fieldWidth = bounds.right - bounds.left;
+    const fieldHeight = bounds.bottom - bounds.top;
     const fissureWidth = Math.max(16, scale * mapConfiguration.fissureWidthFraction);
     const crossFissureY = bounds.top +
       (bounds.bottom - bounds.top) * mapConfiguration.crossingY;
@@ -158,7 +175,7 @@ export class GlacierLevel {
       orientation: "vertical",
     });
 
-    const rocks = this.getRockFormations(width, height, scale);
+    const rocks = this.getRockFormations(width, height, scale, mapConfiguration.variant);
     const obstacles = [...fissures, ...rocks];
     const hazardZones = bridges.map((bridge) => bridge.orientation === "vertical"
       ? {
@@ -197,6 +214,12 @@ export class GlacierLevel {
       scale,
       variant: mapConfiguration.variant,
       bounds,
+      exit: mapConfiguration.exit
+        ? {
+          x: bounds.left + fieldWidth * mapConfiguration.exit.x,
+          y: bounds.top + fieldHeight * mapConfiguration.exit.y,
+        }
+        : null,
       fissures,
       rocks,
       bridges,
@@ -217,6 +240,10 @@ export class GlacierLevel {
 
   getHazardZones(width, height) {
     return this.getMapLayout(width, height).hazardZones;
+  }
+
+  getExitPosition(width, height) {
+    return this.getMapLayout(width, height).exit;
   }
 
   getRelayNodes(width, height, relays) {
@@ -245,11 +272,51 @@ export class GlacierLevel {
     }
     this.drawRockFormations(context, layout);
     this.drawCrystals(context, layout);
+    this.drawExit(context, layout, relayState?.bridgeActive || false);
     if (relayState) {
       this.drawRelayNodes(context, layout, relayState);
     }
 
     this.drawMapBoundary(context, layout);
+  }
+
+  drawExit(context, layout, bridgeActive) {
+    if (!layout.exit) {
+      return;
+    }
+
+    const { x, y } = layout.exit;
+    const radius = Math.max(13, layout.scale * 0.022);
+    const color = bridgeActive ? "#a5f2d4" : "#c2dfe0";
+
+    context.save();
+    context.globalAlpha = bridgeActive ? 1 : 0.5;
+    context.strokeStyle = color;
+    context.fillStyle = "rgba(8, 35, 48, 0.76)";
+    context.lineWidth = Math.max(1.5, layout.scale * 0.0025);
+    context.shadowColor = bridgeActive ? "rgba(113, 245, 212, 0.8)" : "transparent";
+    context.shadowBlur = bridgeActive ? radius * 1.1 : 0;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+    context.beginPath();
+    context.moveTo(x, y + radius * 0.58);
+    context.lineTo(x, y - radius * 0.5);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(x, y - radius * 0.48);
+    context.lineTo(x + radius * 0.55, y - radius * 0.2);
+    context.lineTo(x, y + radius * 0.02);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+    context.font = `700 ${Math.max(8, layout.scale * 0.011)}px Segoe UI, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillText("EXIT", x, y + radius + 4);
+    context.restore();
   }
 
   drawRelayNodes(context, layout, relayState) {
@@ -748,15 +815,21 @@ export class GlacierLevel {
     context.restore();
   }
 
-  getRockFormations(width, height, scale) {
+  getRockFormations(width, height, scale, variant) {
     const bounds = this.getBounds(width, height);
-    const placements = [
-      [0.16, 0.22, 0.058, 0.046],
-      [0.43, 0.38, 0.05, 0.042],
-      [0.87, 0.2, 0.052, 0.05],
-      [0.52, 0.79, 0.056, 0.043],
-      [0.86, 0.78, 0.045, 0.046],
-    ];
+    const placements = variant === "tutorial-basin"
+      ? [
+        [0.16, 0.22, 0.058, 0.046],
+        [0.87, 0.2, 0.052, 0.05],
+        [0.84, 0.78, 0.045, 0.046],
+      ]
+      : [
+        [0.16, 0.22, 0.058, 0.046],
+        [0.43, 0.38, 0.05, 0.042],
+        [0.87, 0.2, 0.052, 0.05],
+        [0.52, 0.79, 0.056, 0.043],
+        [0.86, 0.78, 0.045, 0.046],
+      ];
 
     return placements.map(([x, y, rockWidth, rockHeight]) => ({
       x: bounds.left + (bounds.right - bounds.left) * x,

@@ -57,6 +57,7 @@
           </div>
           <button class="chronograph-panel__close" type="button" data-relay-action="close" aria-label="Close chronograph">×</button>
         </header>
+        <p id="chronograph-tutorial-note" class="chronograph-tutorial-note" aria-live="polite" hidden></p>
 
         <div class="master-beat">
           <div id="master-beat-indicator" class="master-beat__indicator" aria-hidden="true">
@@ -110,6 +111,11 @@
         <span class="controls-hint__separator mouse-hint"></span>
         <span class="keycap keycap--wide">ESC</span>
         <span class="controls-hint__text">to pause</span>
+      </aside>
+
+      <aside id="tutorial-hint" class="tutorial-hint" aria-live="polite" data-game-ui hidden>
+        <span id="tutorial-hint-step" class="tutorial-hint__step">FIELD GUIDE · STEP 1 OF 5</span>
+        <p id="tutorial-hint-instruction"></p>
       </aside>
 
       <footer class="footer-note" data-game-ui hidden>A QUIET FRONTIER <span aria-hidden="true">·</span> FOUNDATION BUILD</footer>
@@ -205,7 +211,7 @@
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">⌖</span><span><b>Click to move</b><small>Choose a point on the ice to walk toward.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◉</span><span><b>Synchronize relay lanes</b><small>Wait for the spotlight to reveal each lane's targets, then tune its offset with Q/E. Use R to switch lanes.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">!</span><span><b>Bridge cornices</b><small>Amber warns of an approaching shear; red means the crossing is unsafe. Wait for the snow to settle.</small></span></div>
-            <div class="instruction-row"><span class="instruction-key instruction-key--pointer">✓</span><span><b>Expedition progress</b><small>Activate every required bridge to complete a level and unlock the next. Hard expeditions limit failed synchronization tests.</small></span></div>
+            <div class="instruction-row"><span class="instruction-key instruction-key--pointer">✓</span><span><b>Expedition progress</b><small>Reach the EXIT beacon after crossing the bridge in Frozen Beginnings; later expeditions complete when all required relays are synchronized.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--wide">ESC</span><span><b>Pause</b><small>Hold time and return when you're ready.</small></span></div>
             <div class="instruction-row"><span class="instruction-key instruction-key--pointer">◇</span><span><b>Solid ice</b><small>Steer around glacier formations and field edges.</small></span></div>
           </div>
@@ -244,6 +250,10 @@
           <p id="expedition-result-eyebrow" class="hud__eyebrow">EXPEDITION COMPLETE</p>
           <h2 id="expedition-result-title">The bridge is active</h2>
           <p id="expedition-result-message">A new frontier is now unlocked.</p>
+          <div class="expedition-result__time" hidden>
+            <span>COMPLETION TIME</span>
+            <strong id="expedition-result-time">00:00</strong>
+          </div>
           <div class="expedition-result__actions">
             <button id="expedition-continue" class="resume-button" type="button" data-menu-action="continue-level">Continue</button>
             <button class="expedition-result__secondary" type="button" data-menu-action="retry-level">Replay level</button>
