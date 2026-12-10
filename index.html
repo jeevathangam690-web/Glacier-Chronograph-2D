@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071724">
+    <meta name="description" content="Glacier Chronograph - a 2D strategy game foundation.">
+    <title>Glacier Chronograph</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="game-canvas" aria-label="Glacier Chronograph game area">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="Glacier Chronograph home">
+          <span class="wordmark__icon" aria-hidden="true">✳</span>
+          <span>GLACIER <span class="wordmark__light">CHRONOGRAPH</span></span>
+        </a>
+        <div class="topbar__status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="game-status" aria-live="polite">Expedition active</span>
+        </div>
+      </header>
+
+      <section class="hud" aria-label="Game information">
+        <div class="hud__eyebrow">FIELD CHRONOMETER</div>
+        <div id="game-clock" class="hud__clock">00:00</div>
+        <div class="hud__divider"></div>
+        <div class="hud__level">
+          <span class="hud__level-label">SECTOR</span>
+          <span class="hud__level-name">The Blue Expanse</span>
+        </div>
+        <button id="pause-button" class="pause-button" type="button" aria-pressed="false">
+          <span class="pause-button__icon" aria-hidden="true">Ⅱ</span>
+          <span id="pause-label">Pause</span>
+        </button>
+      </section>
+
+      <aside class="controls-hint" aria-label="Controls">
+        <span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span>
+        <span class="controls-hint__text">to explore</span>
+        <span class="controls-hint__separator"></span>
+        <span class="keycap keycap--wide">ESC</span>
+        <span class="controls-hint__text">to pause</span>
+      </aside>
+
+      <div id="pause-overlay" class="pause-overlay" hidden>
+        <div class="pause-overlay__card">
+          <span class="pause-overlay__mark" aria-hidden="true">Ⅱ</span>
+          <p class="hud__eyebrow">TIME HELD</p>
+          <h1>Expedition paused</h1>
+          <p>Your chronometer is standing by.</p>
+          <button id="resume-button" class="resume-button" type="button">Resume expedition</button>
+        </div>
+      </div>
+
+      <footer class="footer-note">A QUIET FRONTIER <span aria-hidden="true">·</span> FOUNDATION BUILD</footer>
+    </main>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
