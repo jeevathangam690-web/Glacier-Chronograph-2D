@@ -1,153 +1,649 @@
 export class GlacierLevel {
   constructor() {
-    this.obstacleLayout = null;
+    this.mapLayout = null;
   }
 
   getBounds(width, height) {
+    const horizontalInset = Math.min(42, Math.max(26, width * 0.035));
+    const verticalInset = Math.min(42, Math.max(26, height * 0.05));
+
     return {
-      left: 18,
-      top: 18,
-      right: Math.max(18, width - 18),
-      bottom: Math.max(18, height - 18),
+      left: horizontalInset,
+      top: verticalInset,
+      right: Math.max(horizontalInset, width - horizontalInset),
+      bottom: Math.max(verticalInset, height - verticalInset),
     };
   }
 
-  getObstacles(width, height) {
-    if (this.obstacleLayout?.width === width && this.obstacleLayout?.height === height) {
-      return this.obstacleLayout.obstacles;
+  getMapLayout(width, height) {
+    if (this.mapLayout?.width === width && this.mapLayout?.height === height) {
+      return this.mapLayout;
     }
 
+    const bounds = this.getBounds(width, height);
     const scale = Math.min(width, height);
+    const fissureWidth = Math.max(16, scale * 0.038);
+    const crossFissureY = bounds.top + (bounds.bottom - bounds.top) * 0.64;
+    const bridgeOne = {
+      x: width * 0.34,
+      y: crossFissureY,
+      width: scale * 0.095,
+      height: scale * 0.12,
+      orientation: "vertical",
+    };
+    const bridgeTwo = {
+      x: width * 0.71,
+      y: crossFissureY,
+      width: scale * 0.095,
+      height: scale * 0.12,
+      orientation: "vertical",
+    };
+    const upperFissureX = width * 0.77;
+    const upperFissureTop = bounds.top + scale * 0.08;
+    const upperFissureBottom = crossFissureY - fissureWidth * 0.8;
+    const upperBridge = {
+      x: upperFissureX,
+      y: height * 0.31,
+      width: scale * 0.14,
+      height: scale * 0.085,
+      orientation: "horizontal",
+    };
+    const bridgeGap = scale * 0.105;
+    const fissures = [];
 
-    const obstacles = [
-      {
-        x: width * 0.33,
-        y: height * 0.57,
-        width: scale * 0.13,
-        height: scale * 0.075,
-      },
-      {
-        x: width * 0.75,
-        y: height * 0.39,
-        width: scale * 0.12,
-        height: scale * 0.095,
-      },
-    ];
+    const horizontalStart = bounds.left + scale * 0.02;
+    const horizontalEnd = bounds.right - scale * 0.02;
+    const horizontalGaps = [bridgeOne, bridgeTwo]
+      .map((bridge) => ({
+        start: bridge.x - bridge.width / 2,
+        end: bridge.x + bridge.width / 2,
+      }))
+      .sort((first, second) => first.start - second.start);
+    let segmentStart = horizontalStart;
 
-    this.obstacleLayout = { width, height, obstacles };
+    for (const gap of horizontalGaps) {
+      fissures.push({
+        x: segmentStart,
+        y: crossFissureY - fissureWidth / 2,
+        width: Math.max(0, gap.start - segmentStart),
+        height: fissureWidth,
+        kind: "crevasse",
+        orientation: "horizontal",
+      });
+      segmentStart = gap.end;
+    }
 
-    return obstacles;
+    fissures.push({
+      x: segmentStart,
+      y: crossFissureY - fissureWidth / 2,
+      width: Math.max(0, horizontalEnd - segmentStart),
+      height: fissureWidth,
+      kind: "crevasse",
+      orientation: "horizontal",
+    });
+
+    const verticalGaps = [{
+      start: upperBridge.y - bridgeGap / 2,
+      end: upperBridge.y + bridgeGap / 2,
+    }];
+    segmentStart = upperFissureTop;
+
+    for (const gap of verticalGaps) {
+      fissures.push({
+        x: upperFissureX - fissureWidth / 2,
+        y: segmentStart,
+        width: fissureWidth,
+        height: Math.max(0, gap.start - segmentStart),
+        kind: "crevasse",
+        orientation: "vertical",
+      });
+      segmentStart = gap.end;
+    }
+
+    fissures.push({
+      x: upperFissureX - fissureWidth / 2,
+      y: segmentStart,
+      width: fissureWidth,
+      height: Math.max(0, upperFissureBottom - segmentStart),
+      kind: "crevasse",
+      orientation: "vertical",
+    });
+
+    const rocks = this.getRockFormations(width, height, scale);
+    const obstacles = [...fissures, ...rocks];
+
+    this.mapLayout = {
+      width,
+      height,
+      scale,
+      bounds,
+      fissures,
+      rocks,
+      bridges: [bridgeOne, bridgeTwo, upperBridge],
+      crystals: this.getCrystalFormations(width, height, scale),
+      obstacles,
+    };
+
+    return this.mapLayout;
+  }
+
+  getObstacles(width, height) {
+    return this.getMapLayout(width, height).obstacles;
   }
 
   draw(context, width, height) {
+    const layout = this.getMapLayout(width, height);
+
+    this.drawGlacialVoid(context, width, height, layout);
+    this.drawIcefield(context, layout);
+    this.drawSnowDrifts(context, layout);
+    this.drawContours(context, layout);
+    this.drawCrevasses(context, layout);
+    this.drawBridges(context, layout);
+    this.drawRockFormations(context, layout);
+    this.drawCrystals(context, layout);
+    this.drawMapBoundary(context, layout);
+  }
+
+  drawGlacialVoid(context, width, height, layout) {
     const background = context.createLinearGradient(0, 0, width, height);
-    background.addColorStop(0, "#173d50");
-    background.addColorStop(0.52, "#276078");
-    background.addColorStop(1, "#173748");
+    background.addColorStop(0, "#071522");
+    background.addColorStop(0.52, "#102d3d");
+    background.addColorStop(1, "#071a29");
     context.fillStyle = background;
     context.fillRect(0, 0, width, height);
 
-    context.save();
-    context.globalAlpha = 0.16;
-    context.fillStyle = "#a9dce1";
-    this.drawRidge(context, width * 0.68, height * 0.24, width * 0.4, height * 0.2);
-    this.drawRidge(context, width * 0.84, height * 0.29, width * 0.36, height * 0.15);
-    context.restore();
+    const light = context.createRadialGradient(
+      width * 0.5,
+      height * 0.45,
+      0,
+      width * 0.5,
+      height * 0.45,
+      layout.scale * 0.85,
+    );
+    light.addColorStop(0, "rgba(91, 177, 194, 0.2)");
+    light.addColorStop(1, "rgba(35, 90, 112, 0)");
+    context.fillStyle = light;
+    context.fillRect(0, 0, width, height);
 
-    this.drawIceLines(context, width, height);
-    this.drawIceObstacles(context, width, height);
-    this.drawSnow(context, width, height);
+    context.save();
+    context.fillStyle = "rgba(207, 240, 242, 0.35)";
+
+    for (let index = 0; index < 38; index += 1) {
+      const x = ((index * 127 + 41) % 997) / 997 * width;
+      const y = ((index * 193 + 17) % 991) / 991 * height;
+      const radius = index % 5 === 0 ? 1.2 : 0.65;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    context.restore();
   }
 
-  drawIceObstacles(context, width, height) {
-    for (const obstacle of this.getObstacles(width, height)) {
-      const { x, y, width: obstacleWidth, height: obstacleHeight } = obstacle;
-      const ice = context.createLinearGradient(x, y, x + obstacleWidth, y + obstacleHeight);
-      ice.addColorStop(0, "#c8eef0");
-      ice.addColorStop(0.42, "#75b5c3");
-      ice.addColorStop(1, "#39758a");
+  drawIcefield(context, layout) {
+    const { bounds, scale } = layout;
+    const fieldWidth = bounds.right - bounds.left;
+    const fieldHeight = bounds.bottom - bounds.top;
+
+    context.save();
+    context.shadowColor = "rgba(2, 13, 23, 0.62)";
+    context.shadowBlur = scale * 0.055;
+    context.shadowOffsetY = scale * 0.018;
+    context.fillStyle = "#183c4d";
+    context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
+    context.restore();
+
+    const ground = context.createLinearGradient(
+      bounds.left,
+      bounds.top,
+      bounds.right,
+      bounds.bottom,
+    );
+    ground.addColorStop(0, "#85bac4");
+    ground.addColorStop(0.42, "#6599a8");
+    ground.addColorStop(1, "#3e7184");
+    context.fillStyle = ground;
+    context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
+
+    const aurora = context.createRadialGradient(
+      bounds.left + fieldWidth * 0.4,
+      bounds.top + fieldHeight * 0.28,
+      scale * 0.04,
+      bounds.left + fieldWidth * 0.4,
+      bounds.top + fieldHeight * 0.28,
+      scale * 0.72,
+    );
+    aurora.addColorStop(0, "rgba(216, 248, 243, 0.28)");
+    aurora.addColorStop(1, "rgba(164, 222, 227, 0)");
+    context.fillStyle = aurora;
+    context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
+
+    context.save();
+    context.beginPath();
+    context.rect(bounds.left, bounds.top, fieldWidth, fieldHeight);
+    context.clip();
+    this.drawIceVeins(context, layout);
+    context.restore();
+  }
+
+  drawIceVeins(context, layout) {
+    const { bounds, scale } = layout;
+    context.save();
+    context.lineWidth = Math.max(0.7, scale * 0.0012);
+    context.strokeStyle = "rgba(221, 249, 246, 0.1)";
+
+    for (let index = 0; index < 18; index += 1) {
+      const startX = bounds.left + ((index * 83 + 31) % 997) / 997 * (bounds.right - bounds.left);
+      const startY = bounds.top + ((index * 149 + 61) % 991) / 991 * (bounds.bottom - bounds.top);
+      const span = scale * (0.035 + (index % 4) * 0.009);
+      context.beginPath();
+      context.moveTo(startX, startY);
+      context.lineTo(startX + span * 0.35, startY + span * 0.25);
+      context.lineTo(startX + span * 0.18, startY + span * 0.58);
+      context.lineTo(startX + span * 0.62, startY + span * 0.94);
+      context.stroke();
+    }
+
+    context.restore();
+  }
+
+  drawSnowDrifts(context, layout) {
+    const { bounds, scale } = layout;
+    const drifts = [
+      [0.18, 0.19, 0.14, 0.07],
+      [0.47, 0.16, 0.2, 0.055],
+      [0.84, 0.21, 0.11, 0.08],
+      [0.22, 0.45, 0.16, 0.065],
+      [0.58, 0.46, 0.13, 0.055],
+      [0.87, 0.48, 0.1, 0.065],
+      [0.16, 0.82, 0.13, 0.07],
+      [0.57, 0.83, 0.18, 0.06],
+      [0.83, 0.81, 0.13, 0.075],
+    ];
+
+    context.save();
+
+    for (const [x, y, width, height] of drifts) {
+      const centerX = bounds.left + (bounds.right - bounds.left) * x;
+      const centerY = bounds.top + (bounds.bottom - bounds.top) * y;
+      const drift = context.createRadialGradient(
+        centerX,
+        centerY,
+        scale * 0.01,
+        centerX,
+        centerY,
+        scale * width,
+      );
+      drift.addColorStop(0, "rgba(228, 249, 244, 0.19)");
+      drift.addColorStop(0.7, "rgba(211, 240, 238, 0.075)");
+      drift.addColorStop(1, "rgba(205, 235, 236, 0)");
+      context.fillStyle = drift;
+      context.beginPath();
+      context.ellipse(centerX, centerY, scale * width, scale * height, -0.12, 0, Math.PI * 2);
+      context.fill();
+    }
+
+    context.restore();
+  }
+
+  drawContours(context, layout) {
+    const { bounds, scale } = layout;
+    context.save();
+    context.beginPath();
+    context.rect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+    context.clip();
+    context.lineWidth = Math.max(0.65, scale * 0.001);
+    context.strokeStyle = "rgba(214, 244, 242, 0.12)";
+
+    for (let index = 0; index < 7; index += 1) {
+      const centerX = bounds.left + (bounds.right - bounds.left) * (0.13 + index * 0.13);
+      const centerY = bounds.top + (bounds.bottom - bounds.top) * (0.23 + (index % 3) * 0.25);
+      context.beginPath();
+      context.ellipse(
+        centerX,
+        centerY,
+        scale * (0.08 + (index % 2) * 0.025),
+        scale * (0.028 + (index % 3) * 0.009),
+        -0.18,
+        Math.PI * 0.08,
+        Math.PI * 1.78,
+      );
+      context.stroke();
+      context.beginPath();
+      context.ellipse(
+        centerX,
+        centerY,
+        scale * (0.105 + (index % 2) * 0.025),
+        scale * (0.045 + (index % 3) * 0.009),
+        -0.18,
+        Math.PI * 0.12,
+        Math.PI * 1.8,
+      );
+      context.stroke();
+    }
+
+    context.restore();
+  }
+
+  drawCrevasses(context, layout) {
+    for (const fissure of layout.fissures) {
+      if (fissure.width <= 0 || fissure.height <= 0) {
+        continue;
+      }
+
+      this.drawCrevasse(context, fissure, layout.scale);
+    }
+  }
+
+  drawCrevasse(context, fissure, scale) {
+    const { x, y, width, height, orientation } = fissure;
+    const horizontal = orientation === "horizontal";
+    const gradient = horizontal
+      ? context.createLinearGradient(x, y, x, y + height)
+      : context.createLinearGradient(x, y, x + width, y);
+    gradient.addColorStop(0, "#214c63");
+    gradient.addColorStop(0.48, "#082337");
+    gradient.addColorStop(1, "#356a7d");
+
+    context.save();
+    context.shadowColor = "rgba(2, 17, 30, 0.6)";
+    context.shadowBlur = scale * 0.012;
+    context.fillStyle = gradient;
+    context.beginPath();
+
+    if (horizontal) {
+      context.moveTo(x, y + height * 0.45);
+      context.lineTo(x + width * 0.13, y + height * 0.12);
+      context.lineTo(x + width * 0.29, y + height * 0.38);
+      context.lineTo(x + width * 0.46, y);
+      context.lineTo(x + width * 0.63, y + height * 0.3);
+      context.lineTo(x + width * 0.81, y + height * 0.08);
+      context.lineTo(x + width, y + height * 0.52);
+      context.lineTo(x + width * 0.84, y + height * 0.88);
+      context.lineTo(x + width * 0.65, y + height * 0.61);
+      context.lineTo(x + width * 0.48, y + height);
+      context.lineTo(x + width * 0.31, y + height * 0.66);
+      context.lineTo(x + width * 0.14, y + height * 0.92);
+    } else {
+      context.moveTo(x + width * 0.48, y);
+      context.lineTo(x + width * 0.89, y + height * 0.13);
+      context.lineTo(x + width * 0.62, y + height * 0.31);
+      context.lineTo(x + width, y + height * 0.49);
+      context.lineTo(x + width * 0.65, y + height * 0.67);
+      context.lineTo(x + width * 0.9, y + height * 0.86);
+      context.lineTo(x + width * 0.52, y + height);
+      context.lineTo(x + width * 0.12, y + height * 0.82);
+      context.lineTo(x + width * 0.39, y + height * 0.63);
+      context.lineTo(x, y + height * 0.48);
+      context.lineTo(x + width * 0.37, y + height * 0.29);
+      context.lineTo(x + width * 0.13, y + height * 0.1);
+    }
+
+    context.closePath();
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = "rgba(197, 237, 238, 0.52)";
+    context.lineWidth = Math.max(1, scale * 0.002);
+    context.stroke();
+
+    context.strokeStyle = "rgba(125, 193, 205, 0.43)";
+    context.lineWidth = Math.max(0.7, scale * 0.001);
+    context.beginPath();
+
+    if (horizontal) {
+      context.moveTo(x + width * 0.08, y + height * 0.47);
+      context.lineTo(x + width * 0.27, y + height * 0.54);
+      context.lineTo(x + width * 0.38, y + height * 0.42);
+      context.moveTo(x + width * 0.74, y + height * 0.52);
+      context.lineTo(x + width * 0.89, y + height * 0.44);
+    } else {
+      context.moveTo(x + width * 0.48, y + height * 0.09);
+      context.lineTo(x + width * 0.55, y + height * 0.32);
+      context.moveTo(x + width * 0.47, y + height * 0.68);
+      context.lineTo(x + width * 0.56, y + height * 0.91);
+    }
+
+    context.stroke();
+    context.restore();
+  }
+
+  drawBridges(context, layout) {
+    for (const bridge of layout.bridges) {
+      this.drawBridge(context, bridge, layout.scale);
+    }
+  }
+
+  drawBridge(context, bridge, scale) {
+    const { x, y, width, height, orientation } = bridge;
+    const left = x - width / 2;
+    const top = y - height / 2;
+    const vertical = orientation === "vertical";
+
+    context.save();
+    context.shadowColor = "rgba(3, 21, 33, 0.7)";
+    context.shadowBlur = scale * 0.018;
+    context.shadowOffsetY = scale * 0.008;
+    context.fillStyle = "#274d5e";
+    context.fillRect(left - 2, top - 2, width + 4, height + 4);
+    context.shadowBlur = 0;
+    context.shadowOffsetY = 0;
+
+    const deck = context.createLinearGradient(
+      left,
+      top,
+      left + width,
+      top + height,
+    );
+    deck.addColorStop(0, "#b7dadd");
+    deck.addColorStop(0.16, "#547b89");
+    deck.addColorStop(0.82, "#385d6d");
+    deck.addColorStop(1, "#c8e8e7");
+    context.fillStyle = deck;
+    context.fillRect(left, top, width, height);
+
+    context.strokeStyle = "rgba(225, 248, 245, 0.7)";
+    context.lineWidth = Math.max(1.2, scale * 0.0025);
+    context.strokeRect(left, top, width, height);
+
+    context.strokeStyle = "rgba(11, 39, 54, 0.72)";
+    context.lineWidth = Math.max(1.4, scale * 0.003);
+    context.beginPath();
+
+    if (vertical) {
+      context.moveTo(left + width * 0.18, top);
+      context.lineTo(left + width * 0.18, top + height);
+      context.moveTo(left + width * 0.82, top);
+      context.lineTo(left + width * 0.82, top + height);
+    } else {
+      context.moveTo(left, top + height * 0.22);
+      context.lineTo(left + width, top + height * 0.22);
+      context.moveTo(left, top + height * 0.78);
+      context.lineTo(left + width, top + height * 0.78);
+    }
+
+    context.stroke();
+    context.strokeStyle = "rgba(224, 245, 241, 0.58)";
+    context.lineWidth = Math.max(0.7, scale * 0.0013);
+    context.beginPath();
+
+    const plankCount = vertical ? 7 : 9;
+
+    for (let index = 1; index < plankCount; index += 1) {
+      const ratio = index / plankCount;
+
+      if (vertical) {
+        const plankY = top + height * ratio;
+        context.moveTo(left + width * 0.2, plankY);
+        context.lineTo(left + width * 0.8, plankY);
+      } else {
+        const plankX = left + width * ratio;
+        context.moveTo(plankX, top + height * 0.24);
+        context.lineTo(plankX, top + height * 0.76);
+      }
+    }
+
+    context.stroke();
+    context.fillStyle = "rgba(239, 253, 247, 0.72)";
+
+    if (vertical) {
+      context.fillRect(left - 2, top, width * 0.22, height);
+      context.fillRect(left + width * 0.8, top, width * 0.22, height);
+    } else {
+      context.fillRect(left, top - 2, width, height * 0.24);
+      context.fillRect(left, top + height * 0.78, width, height * 0.24);
+    }
+
+    context.restore();
+  }
+
+  getRockFormations(width, height, scale) {
+    const bounds = this.getBounds(width, height);
+    const placements = [
+      [0.16, 0.22, 0.058, 0.046],
+      [0.43, 0.38, 0.05, 0.042],
+      [0.87, 0.2, 0.052, 0.05],
+      [0.52, 0.79, 0.056, 0.043],
+      [0.86, 0.78, 0.045, 0.046],
+    ];
+
+    return placements.map(([x, y, rockWidth, rockHeight]) => ({
+      x: bounds.left + (bounds.right - bounds.left) * x,
+      y: bounds.top + (bounds.bottom - bounds.top) * y,
+      width: scale * rockWidth,
+      height: scale * rockHeight,
+      kind: "rock",
+    }));
+  }
+
+  drawRockFormations(context, layout) {
+    for (const rock of layout.rocks) {
+      const { x, y, width, height } = rock;
+      const stone = context.createLinearGradient(x, y, x + width, y + height);
+      stone.addColorStop(0, "#c7e4e3");
+      stone.addColorStop(0.35, "#7299a3");
+      stone.addColorStop(1, "#345b6d");
 
       context.save();
-      context.shadowColor = "rgba(142, 221, 231, 0.18)";
-      context.shadowBlur = 18;
-      context.fillStyle = ice;
-      context.strokeStyle = "rgba(217, 250, 250, 0.58)";
-      context.lineWidth = 1.2;
+      context.shadowColor = "rgba(4, 25, 39, 0.45)";
+      context.shadowBlur = layout.scale * 0.012;
+      context.shadowOffsetY = layout.scale * 0.006;
+      context.fillStyle = stone;
+      context.strokeStyle = "rgba(214, 241, 239, 0.58)";
+      context.lineWidth = Math.max(1, layout.scale * 0.0018);
       context.beginPath();
-      context.moveTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.24);
-      context.lineTo(x + obstacleWidth * 0.34, y + obstacleHeight * 0.04);
-      context.lineTo(x + obstacleWidth * 0.76, y + obstacleHeight * 0.1);
-      context.lineTo(x + obstacleWidth * 0.98, y + obstacleHeight * 0.35);
-      context.lineTo(x + obstacleWidth * 0.88, y + obstacleHeight * 0.82);
-      context.lineTo(x + obstacleWidth * 0.57, y + obstacleHeight * 0.98);
-      context.lineTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.85);
-      context.lineTo(x + obstacleWidth * 0.02, y + obstacleHeight * 0.42);
+      context.moveTo(x + width * 0.06, y + height * 0.58);
+      context.lineTo(x + width * 0.22, y + height * 0.19);
+      context.lineTo(x + width * 0.48, y + height * 0.03);
+      context.lineTo(x + width * 0.84, y + height * 0.16);
+      context.lineTo(x + width * 0.98, y + height * 0.58);
+      context.lineTo(x + width * 0.78, y + height * 0.91);
+      context.lineTo(x + width * 0.31, y + height * 0.98);
       context.closePath();
       context.fill();
       context.stroke();
       context.shadowBlur = 0;
+      context.shadowOffsetY = 0;
 
-      context.fillStyle = "rgba(225, 251, 250, 0.4)";
+      context.fillStyle = "rgba(230, 249, 244, 0.46)";
       context.beginPath();
-      context.moveTo(x + obstacleWidth * 0.34, y + obstacleHeight * 0.04);
-      context.lineTo(x + obstacleWidth * 0.56, y + obstacleHeight * 0.43);
-      context.lineTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.24);
+      context.moveTo(x + width * 0.22, y + height * 0.19);
+      context.lineTo(x + width * 0.48, y + height * 0.03);
+      context.lineTo(x + width * 0.57, y + height * 0.48);
+      context.lineTo(x + width * 0.06, y + height * 0.58);
       context.closePath();
       context.fill();
 
-      context.fillStyle = "rgba(32, 92, 113, 0.3)";
+      context.fillStyle = "rgba(26, 72, 90, 0.28)";
       context.beginPath();
-      context.moveTo(x + obstacleWidth * 0.56, y + obstacleHeight * 0.43);
-      context.lineTo(x + obstacleWidth * 0.98, y + obstacleHeight * 0.35);
-      context.lineTo(x + obstacleWidth * 0.88, y + obstacleHeight * 0.82);
+      context.moveTo(x + width * 0.57, y + height * 0.48);
+      context.lineTo(x + width * 0.98, y + height * 0.58);
+      context.lineTo(x + width * 0.78, y + height * 0.91);
       context.closePath();
       context.fill();
       context.restore();
     }
   }
 
-  drawRidge(context, x, y, width, height) {
-    context.beginPath();
-    context.moveTo(x - width / 2, y + height);
-    context.lineTo(x - width * 0.1, y - height * 0.45);
-    context.lineTo(x + width * 0.05, y - height * 0.05);
-    context.lineTo(x + width * 0.22, y - height * 0.58);
-    context.lineTo(x + width / 2, y + height);
-    context.closePath();
-    context.fill();
-  }
-
-  drawIceLines(context, width, height) {
-    context.save();
-    context.strokeStyle = "rgba(190, 235, 239, 0.12)";
-    context.lineWidth = 1;
-
-    for (let index = 0; index < 8; index += 1) {
-      const startX = width * (0.32 + index * 0.095);
-      const startY = height * (0.58 + (index % 3) * 0.065);
-      context.beginPath();
-      context.moveTo(startX, startY);
-      context.lineTo(startX - width * 0.12, startY + height * 0.23);
-      context.lineTo(startX - width * 0.18, startY + height * 0.3);
-      context.stroke();
-    }
-
-    context.restore();
-  }
-
-  drawSnow(context, width, height) {
-    const flakes = [
-      [0.24, 0.31, 1.4], [0.38, 0.2, 1], [0.51, 0.38, 1.6],
-      [0.62, 0.19, 1], [0.76, 0.44, 1.2], [0.88, 0.35, 1.5],
-      [0.32, 0.67, 1], [0.71, 0.72, 1.4], [0.91, 0.61, 1],
+  getCrystalFormations(width, height, scale) {
+    const bounds = this.getBounds(width, height);
+    const placements = [
+      [0.29, 0.29, 0.8],
+      [0.61, 0.2, -0.4],
+      [0.91, 0.43, 0.45],
+      [0.24, 0.73, -0.65],
+      [0.67, 0.83, 0.25],
+      [0.39, 0.51, -0.25],
     ];
 
-    context.save();
-    context.fillStyle = "rgba(224, 248, 249, 0.63)";
+    return placements.map(([x, y, angle], index) => ({
+      x: bounds.left + (bounds.right - bounds.left) * x,
+      y: bounds.top + (bounds.bottom - bounds.top) * y,
+      size: scale * (index % 3 === 0 ? 0.026 : 0.019),
+      angle,
+    }));
+  }
 
-    for (const [x, y, radius] of flakes) {
+  drawCrystals(context, layout) {
+    for (const crystal of layout.crystals) {
+      const { x, y, size, angle } = crystal;
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      context.shadowColor = "rgba(178, 246, 246, 0.58)";
+      context.shadowBlur = size * 0.9;
+      context.fillStyle = "rgba(203, 246, 244, 0.82)";
+      context.strokeStyle = "rgba(232, 255, 248, 0.72)";
+      context.lineWidth = Math.max(0.7, layout.scale * 0.001);
+
+      for (let index = 0; index < 3; index += 1) {
+        const offset = (index - 1) * size * 0.24;
+        const shardHeight = size * (index === 1 ? 1 : 0.72);
+        context.beginPath();
+        context.moveTo(offset, -shardHeight);
+        context.lineTo(offset + size * 0.15, -shardHeight * 0.4);
+        context.lineTo(offset + size * 0.11, shardHeight * 0.58);
+        context.lineTo(offset, shardHeight);
+        context.lineTo(offset - size * 0.12, shardHeight * 0.53);
+        context.closePath();
+        context.fill();
+        context.stroke();
+      }
+
+      context.restore();
+    }
+  }
+
+  drawMapBoundary(context, layout) {
+    const { bounds, scale } = layout;
+    const fieldWidth = bounds.right - bounds.left;
+    const fieldHeight = bounds.bottom - bounds.top;
+
+    context.save();
+    context.strokeStyle = "rgba(204, 241, 240, 0.78)";
+    context.lineWidth = Math.max(1.3, scale * 0.0026);
+    context.strokeRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
+
+    context.strokeStyle = "rgba(14, 49, 66, 0.58)";
+    context.lineWidth = Math.max(1, scale * 0.0016);
+    context.strokeRect(
+      bounds.left + scale * 0.009,
+      bounds.top + scale * 0.009,
+      fieldWidth - scale * 0.018,
+      fieldHeight - scale * 0.018,
+    );
+
+    context.fillStyle = "rgba(233, 255, 248, 0.88)";
+    const markerSize = Math.max(2, scale * 0.004);
+
+    for (const [x, y] of [
+      [bounds.left, bounds.top],
+      [bounds.right, bounds.top],
+      [bounds.left, bounds.bottom],
+      [bounds.right, bounds.bottom],
+    ]) {
       context.beginPath();
-      context.arc(width * x, height * y, radius, 0, Math.PI * 2);
+      context.arc(x, y, markerSize, 0, Math.PI * 2);
       context.fill();
     }
 
