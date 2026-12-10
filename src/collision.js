@@ -13,7 +13,7 @@ export class Collision {
       : Math.min(Math.max(circle.y, minY), maxY);
   }
 
-  moveCircle(circle, deltaX, deltaY, bounds, obstacles = []) {
+  moveCircle(circle, deltaX, deltaY, bounds, obstacles = [], onBlocked = null) {
     const maxStep = Math.max(1, circle.radius * 0.5);
     const steps = Math.max(1, Math.ceil(
       Math.max(Math.abs(deltaX), Math.abs(deltaY)) / maxStep,
@@ -34,8 +34,14 @@ export class Collision {
         bounds.right,
       );
 
-      if (!this.intersectsObstacle(circle, nextX, circle.y, obstacles)) {
+      const horizontalObstacle = obstacles.find((obstacle) =>
+        this.intersectsRectangle(circle, nextX, circle.y, obstacle),
+      );
+
+      if (!horizontalObstacle) {
         circle.x = nextX;
+      } else {
+        onBlocked?.(horizontalObstacle);
       }
 
       const nextY = this.clamp(
@@ -46,8 +52,14 @@ export class Collision {
         bounds.bottom,
       );
 
-      if (!this.intersectsObstacle(circle, circle.x, nextY, obstacles)) {
+      const verticalObstacle = obstacles.find((obstacle) =>
+        this.intersectsRectangle(circle, circle.x, nextY, obstacle),
+      );
+
+      if (!verticalObstacle) {
         circle.y = nextY;
+      } else {
+        onBlocked?.(verticalObstacle);
       }
     }
   }
@@ -61,13 +73,17 @@ export class Collision {
   }
 
   intersectsObstacle(circle, x, y, obstacles) {
-    return obstacles.some((obstacle) => {
-      const closestX = Math.max(obstacle.x, Math.min(x, obstacle.x + obstacle.width));
-      const closestY = Math.max(obstacle.y, Math.min(y, obstacle.y + obstacle.height));
-      const offsetX = x - closestX;
-      const offsetY = y - closestY;
+    return obstacles.some((obstacle) =>
+      this.intersectsRectangle(circle, x, y, obstacle),
+    );
+  }
 
-      return offsetX * offsetX + offsetY * offsetY < circle.radius * circle.radius;
-    });
+  intersectsRectangle(circle, x, y, rectangle) {
+    const closestX = Math.max(rectangle.x, Math.min(x, rectangle.x + rectangle.width));
+    const closestY = Math.max(rectangle.y, Math.min(y, rectangle.y + rectangle.height));
+    const offsetX = x - closestX;
+    const offsetY = y - closestY;
+
+    return offsetX * offsetX + offsetY * offsetY < circle.radius * circle.radius;
   }
 }

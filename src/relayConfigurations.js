@@ -26,6 +26,7 @@ function createLevel({
   phaseOffsets,
   spotlightRotationSpeedDegreesPerSecond,
   spotlightStartAngleDegrees,
+  hazards,
 }) {
   return {
     id,
@@ -43,6 +44,7 @@ function createLevel({
       tintStrength: 0.12,
       origin: { x: 0.5, y: 0.52 },
     },
+    hazards,
     requiredLaneIds: ["north", "east", "south"],
     lanes: [
       createLane("north", "North", phaseOffsets.north, "western-crossing", positions.north),
@@ -59,6 +61,16 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     beatPeriodSeconds: 1,
     spotlightRotationSpeedDegreesPerSecond: 18,
     spotlightStartAngleDegrees: 195,
+    hazards: {
+      safeDurationSeconds: 7.5,
+      warningDurationSeconds: 2.4,
+      dangerousDurationSeconds: 3,
+      phaseOffsetsSeconds: {
+        "western-crossing": 0,
+        "eastern-crossing": 2.2,
+        "upper-crossing": 4.4,
+      },
+    },
     phaseOffsets: { north: -60, east: 120, south: -150 },
     positions: {
       north: { x: 0.34, y: 0.47 },
@@ -72,6 +84,16 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     beatPeriodSeconds: 1.1,
     spotlightRotationSpeedDegreesPerSecond: 24,
     spotlightStartAngleDegrees: 170,
+    hazards: {
+      safeDurationSeconds: 7,
+      warningDurationSeconds: 2.1,
+      dangerousDurationSeconds: 3.2,
+      phaseOffsetsSeconds: {
+        "western-crossing": 0,
+        "eastern-crossing": 2,
+        "upper-crossing": 4,
+      },
+    },
     phaseOffsets: { north: 90, east: -135, south: 45 },
     positions: {
       north: { x: 0.27, y: 0.49 },
@@ -85,6 +107,16 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     beatPeriodSeconds: 0.9,
     spotlightRotationSpeedDegreesPerSecond: 16,
     spotlightStartAngleDegrees: 190,
+    hazards: {
+      safeDurationSeconds: 6.4,
+      warningDurationSeconds: 1.8,
+      dangerousDurationSeconds: 3.4,
+      phaseOffsetsSeconds: {
+        "western-crossing": 0,
+        "eastern-crossing": 1.8,
+        "upper-crossing": 3.6,
+      },
+    },
     phaseOffsets: { north: 150, east: -45, south: 100 },
     positions: {
       north: { x: 0.31, y: 0.5 },
@@ -98,6 +130,16 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     beatPeriodSeconds: 1.2,
     spotlightRotationSpeedDegreesPerSecond: 28,
     spotlightStartAngleDegrees: 200,
+    hazards: {
+      safeDurationSeconds: 6,
+      warningDurationSeconds: 1.7,
+      dangerousDurationSeconds: 3.1,
+      phaseOffsetsSeconds: {
+        "western-crossing": 0,
+        "eastern-crossing": 1.5,
+        "upper-crossing": 3,
+      },
+    },
     phaseOffsets: { north: -120, east: 75, south: -30 },
     positions: {
       north: { x: 0.39, y: 0.46 },
@@ -111,6 +153,16 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     beatPeriodSeconds: 0.8,
     spotlightRotationSpeedDegreesPerSecond: 34,
     spotlightStartAngleDegrees: 185,
+    hazards: {
+      safeDurationSeconds: 5.5,
+      warningDurationSeconds: 1.4,
+      dangerousDurationSeconds: 2.8,
+      phaseOffsetsSeconds: {
+        "western-crossing": 0,
+        "eastern-crossing": 1.2,
+        "upper-crossing": 2.4,
+      },
+    },
     phaseOffsets: { north: 45, east: -90, south: 165 },
     positions: {
       north: { x: 0.28, y: 0.5 },

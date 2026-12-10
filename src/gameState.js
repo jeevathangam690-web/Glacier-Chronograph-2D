@@ -7,6 +7,7 @@ export class GameStateManager {
     chronograph,
     relayChronograph,
     spotlight,
+    hazards,
     relayConfigurations,
     collision,
   }) {
@@ -15,6 +16,7 @@ export class GameStateManager {
     this.chronograph = chronograph;
     this.relayChronograph = relayChronograph;
     this.spotlight = spotlight;
+    this.hazards = hazards;
     this.relayConfigurations = new Map(
       relayConfigurations.map((configuration) => [configuration.id, configuration]),
     );
@@ -41,19 +43,40 @@ export class GameStateManager {
     }
 
     this.spotlight?.update(deltaTime);
+    const bridgeActive = this.relayChronograph.isBridgeActive();
+    this.hazards?.update(deltaTime, bridgeActive, this.player);
+    const blockedCornices = new Set();
     this.player.update(
       deltaTime,
       this.controls,
       this.collision,
       this.level.getBounds(this.width, this.height),
-      this.level.getObstacles(
-        this.width,
-        this.height,
-        this.relayChronograph.isBridgeActive(),
-      ),
+      [
+        ...this.level.getObstacles(this.width, this.height, bridgeActive),
+        ...(this.hazards?.getObstacles(bridgeActive) || []),
+      ],
+      (obstacle) => {
+        if (obstacle.kind === "snow-cornice") {
+          blockedCornices.add(obstacle.id);
+        }
+      },
     );
+    for (const hazardId of blockedCornices) {
+      this.hazards?.handleCollision(hazardId);
+    }
     this.chronograph.update(deltaTime);
     this.relayChronograph.update(deltaTime);
+  }
+
+  get hazardEnabled() {
+    return this.relayChronograph.isBridgeActive();
+  }
+
+  getHazardSnapshot() {
+    return this.hazards?.getSnapshot(this.hazardEnabled) || {
+      enabled: false,
+      hazards: [],
+    };
   }
 
   selectLaneAt(x, y) {
@@ -118,6 +141,8 @@ export class GameStateManager {
       this.player.setPosition(width * 0.56, height * 0.52);
     }
 
+    this.hazards?.resize(width, height);
+    this.hazards?.setZones(this.level.getHazardZones(width, height));
     this.collision.constrainCircle(this.player, this.level.getBounds(width, height));
   }
 
@@ -134,6 +159,10 @@ export class GameStateManager {
 
     this.relayChronograph.configure(configuration);
     this.spotlight?.configure(configuration.spotlight || {});
+    this.hazards?.configure(
+      configuration.hazards,
+      this.level.getHazardZones(this.width, this.height),
+    );
     this.chronograph.reset();
     this.currentLevelId = configuration.id;
     this.levelName = configuration.name;

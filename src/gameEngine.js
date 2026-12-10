@@ -52,6 +52,7 @@ export class GameEngine {
     this.context.clearRect(0, 0, this.width, this.height);
     const relayState = this.gameState.getRelaySnapshot();
     this.level.draw(this.context, this.width, this.height, relayState);
+    this.gameState.hazards?.draw(this.context, this.gameState.hazardEnabled);
     this.gameState.spotlight?.draw(this.context, this.width, this.height);
     this.drawPlayer();
     this.ui.update(this.gameState);

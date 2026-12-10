@@ -18,7 +18,7 @@ export class Player {
     this.initialized = true;
   }
 
-  update(deltaTime, controls, collision, bounds, obstacles) {
+  update(deltaTime, controls, collision, bounds, obstacles, onCollision = null) {
     const keyboardDirection = controls.getDirection();
     let direction = keyboardDirection;
     const hasKeyboardInput = Math.hypot(direction.x, direction.y) > 0;
@@ -55,6 +55,7 @@ export class Player {
         direction.y * this.speed * deltaTime,
         bounds,
         obstacles,
+        onCollision,
       );
     }
 

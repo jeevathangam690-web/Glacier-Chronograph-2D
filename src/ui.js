@@ -2,6 +2,7 @@ export class GameUI {
   constructor() {
     this.shell = document.querySelector(".game-shell");
     this.status = document.querySelector("#game-status");
+    this.hazardStatus = document.querySelector("#hazard-status");
     this.clock = document.querySelector("#game-clock");
     this.levelName = document.querySelector(".hud__level-name");
     this.levelFooterName = document.querySelector("#level-footer-name");
@@ -557,9 +558,37 @@ export class GameUI {
     this.pauseLabel.textContent = isPaused ? "Resume" : "Pause";
     this.pauseButton.setAttribute("aria-pressed", String(isPaused));
     this.pauseOverlay.hidden = !isPaused;
+    this.updateHazardStatus(gameState.getHazardSnapshot());
 
     if (!this.chronographPanel.hidden) {
       this.renderChronographPanel();
     }
+  }
+
+  updateHazardStatus(snapshot) {
+    this.hazardStatus.hidden = !snapshot.enabled;
+
+    if (!snapshot.enabled || snapshot.hazards.length === 0) {
+      return;
+    }
+
+    const dangerousHazard = snapshot.hazards.find((hazard) => hazard.state === "dangerous");
+
+    if (dangerousHazard) {
+      const crossing = dangerousHazard.bridgeId.split("-")[0].toUpperCase();
+      this.hazardStatus.dataset.state = "dangerous";
+      this.hazardStatus.textContent = `UNSAFE BRIDGE · ${crossing}`;
+      return;
+    }
+
+    const nextHazard = snapshot.hazards.reduce((soonest, hazard) =>
+      hazard.secondsUntilDanger < soonest.secondsUntilDanger ? hazard : soonest,
+    );
+    const crossing = nextHazard.bridgeId.split("-")[0].toUpperCase();
+    const seconds = Math.ceil(nextHazard.secondsUntilDanger);
+    this.hazardStatus.dataset.state = nextHazard.state === "warning" ? "warning" : "safe";
+    this.hazardStatus.textContent = nextHazard.state === "warning"
+      ? `SHEAR SOON · ${crossing} ${seconds}s`
+      : `SAFE · ${crossing} SHEAR IN ${seconds}s`;
   }
 }

@@ -115,6 +115,21 @@ export class GlacierLevel {
     const rocks = this.getRockFormations(width, height, scale);
     const obstacles = [...fissures, ...rocks];
     const bridges = [bridgeOne, bridgeTwo, upperBridge];
+    const hazardZones = bridges.map((bridge) => bridge.orientation === "vertical"
+      ? {
+        id: bridge.id,
+        x: bridge.x - bridge.width * 0.34,
+        y: bridge.y - fissureWidth * 0.7,
+        width: bridge.width * 0.68,
+        height: fissureWidth * 1.4,
+      }
+      : {
+        id: bridge.id,
+        x: bridge.x - fissureWidth * 0.7,
+        y: bridge.y - bridge.height * 0.34,
+        width: fissureWidth * 1.4,
+        height: bridge.height * 0.68,
+      });
     const bridgeBlockers = bridges.map((bridge) => bridge.orientation === "vertical"
       ? {
         x: bridge.x - bridge.width / 2,
@@ -139,6 +154,7 @@ export class GlacierLevel {
       fissures,
       rocks,
       bridges,
+      hazardZones,
       crystals: this.getCrystalFormations(width, height, scale),
       obstacles,
       closedBridgeObstacles: [...obstacles, ...bridgeBlockers],
@@ -151,6 +167,10 @@ export class GlacierLevel {
     const layout = this.getMapLayout(width, height);
 
     return bridgeActive ? layout.obstacles : layout.closedBridgeObstacles;
+  }
+
+  getHazardZones(width, height) {
+    return this.getMapLayout(width, height).hazardZones;
   }
 
   getRelayNodes(width, height, relays) {

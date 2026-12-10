@@ -129,6 +129,45 @@ a {
   letter-spacing: 0.03em;
 }
 
+.hazard-status {
+  display: inline-flex;
+  align-items: center;
+  max-width: 250px;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid rgb(139 204 190 / 30%);
+  border-radius: 3px;
+  background: rgb(7 27 40 / 76%);
+  color: #a9dec9;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hazard-status[hidden] {
+  display: none;
+}
+
+.hazard-status[data-state="warning"] {
+  border-color: rgb(255 208 120 / 48%);
+  color: #ffd078;
+}
+
+.hazard-status[data-state="dangerous"] {
+  border-color: rgb(255 120 110 / 58%);
+  color: #ff9287;
+  animation: cornice-alert 700ms ease-in-out infinite alternate;
+}
+
+@keyframes cornice-alert {
+  to {
+    background: rgb(96 35 42 / 88%);
+    box-shadow: 0 0 14px rgb(255 106 97 / 28%);
+  }
+}
+
 .status-dot {
   width: 7px;
   height: 7px;
@@ -373,6 +412,14 @@ a {
     font-size: 10px;
   }
 
+  .hazard-status {
+    position: absolute;
+    top: 50px;
+    right: 20px;
+    max-width: 160px;
+    font-size: 8px;
+  }
+
   .hud {
     top: auto;
     bottom: 82px;
@@ -447,6 +494,10 @@ a {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .hazard-status[data-state="dangerous"] {
+    animation: none;
   }
 }
 
