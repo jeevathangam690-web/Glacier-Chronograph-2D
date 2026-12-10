@@ -13,7 +13,7 @@ if (!(canvas instanceof HTMLCanvasElement)) {
 }
 
 const ui = new GameUI();
-const controls = new PlayerControls();
+const controls = new PlayerControls(canvas);
 const level = new GlacierLevel();
 const chronograph = new Chronograph();
 const collision = new Collision();
@@ -27,6 +27,7 @@ const engine = new GameEngine({ canvas, gameState, ui, level });
 
 ui.setPauseHandler(() => gameState.togglePause());
 ui.setStartHandler(() => gameState.start());
+controls.setActiveHandler(() => ui.mode === "game" && gameState.status === "running");
 controls.setPauseHandler(() => {
   if (ui.mode === "game") {
     gameState.togglePause();

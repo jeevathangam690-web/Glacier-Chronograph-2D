@@ -56,22 +56,7 @@ export class GameEngine {
   }
 
   drawPlayer() {
-    const { x, y, radius } = this.gameState.player;
-    const context = this.context;
-
-    context.save();
-    context.shadowColor = "rgba(155, 234, 239, 0.8)";
-    context.shadowBlur = 22;
-    context.fillStyle = "#d8f6f5";
-    context.beginPath();
-    context.arc(x, y, radius, 0, Math.PI * 2);
-    context.fill();
-    context.shadowBlur = 0;
-    context.strokeStyle = "rgba(255, 255, 255, 0.85)";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.arc(x, y, radius + 5, 0, Math.PI * 2);
-    context.stroke();
-    context.restore();
+    this.gameState.player.drawTarget(this.context);
+    this.gameState.player.draw(this.context);
   }
 }

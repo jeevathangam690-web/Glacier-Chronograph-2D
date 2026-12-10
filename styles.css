@@ -235,6 +235,21 @@ a {
   font-size: 11px;
 }
 
+.mouse-hint:not(.controls-hint__separator) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 5px;
+  color: #bdcfd3;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.mouse-hint__icon {
+  color: #9dcbd1;
+  font-size: 15px;
+}
+
 .controls-hint__separator {
   width: 1px;
   height: 17px;
@@ -359,6 +374,10 @@ a {
   .controls-hint__text {
     margin-right: 4px;
     font-size: 10px;
+  }
+
+  .mouse-hint {
+    display: none !important;
   }
 
   .controls-hint__separator {

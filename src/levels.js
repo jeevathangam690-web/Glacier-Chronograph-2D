@@ -1,4 +1,8 @@
 export class GlacierLevel {
+  constructor() {
+    this.obstacleLayout = null;
+  }
+
   getBounds(width, height) {
     return {
       left: 18,
@@ -6,6 +10,33 @@ export class GlacierLevel {
       right: Math.max(18, width - 18),
       bottom: Math.max(18, height - 18),
     };
+  }
+
+  getObstacles(width, height) {
+    if (this.obstacleLayout?.width === width && this.obstacleLayout?.height === height) {
+      return this.obstacleLayout.obstacles;
+    }
+
+    const scale = Math.min(width, height);
+
+    const obstacles = [
+      {
+        x: width * 0.33,
+        y: height * 0.57,
+        width: scale * 0.13,
+        height: scale * 0.075,
+      },
+      {
+        x: width * 0.75,
+        y: height * 0.39,
+        width: scale * 0.12,
+        height: scale * 0.095,
+      },
+    ];
+
+    this.obstacleLayout = { width, height, obstacles };
+
+    return obstacles;
   }
 
   draw(context, width, height) {
@@ -24,7 +55,55 @@ export class GlacierLevel {
     context.restore();
 
     this.drawIceLines(context, width, height);
+    this.drawIceObstacles(context, width, height);
     this.drawSnow(context, width, height);
+  }
+
+  drawIceObstacles(context, width, height) {
+    for (const obstacle of this.getObstacles(width, height)) {
+      const { x, y, width: obstacleWidth, height: obstacleHeight } = obstacle;
+      const ice = context.createLinearGradient(x, y, x + obstacleWidth, y + obstacleHeight);
+      ice.addColorStop(0, "#c8eef0");
+      ice.addColorStop(0.42, "#75b5c3");
+      ice.addColorStop(1, "#39758a");
+
+      context.save();
+      context.shadowColor = "rgba(142, 221, 231, 0.18)";
+      context.shadowBlur = 18;
+      context.fillStyle = ice;
+      context.strokeStyle = "rgba(217, 250, 250, 0.58)";
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.moveTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.24);
+      context.lineTo(x + obstacleWidth * 0.34, y + obstacleHeight * 0.04);
+      context.lineTo(x + obstacleWidth * 0.76, y + obstacleHeight * 0.1);
+      context.lineTo(x + obstacleWidth * 0.98, y + obstacleHeight * 0.35);
+      context.lineTo(x + obstacleWidth * 0.88, y + obstacleHeight * 0.82);
+      context.lineTo(x + obstacleWidth * 0.57, y + obstacleHeight * 0.98);
+      context.lineTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.85);
+      context.lineTo(x + obstacleWidth * 0.02, y + obstacleHeight * 0.42);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+
+      context.fillStyle = "rgba(225, 251, 250, 0.4)";
+      context.beginPath();
+      context.moveTo(x + obstacleWidth * 0.34, y + obstacleHeight * 0.04);
+      context.lineTo(x + obstacleWidth * 0.56, y + obstacleHeight * 0.43);
+      context.lineTo(x + obstacleWidth * 0.12, y + obstacleHeight * 0.24);
+      context.closePath();
+      context.fill();
+
+      context.fillStyle = "rgba(32, 92, 113, 0.3)";
+      context.beginPath();
+      context.moveTo(x + obstacleWidth * 0.56, y + obstacleHeight * 0.43);
+      context.lineTo(x + obstacleWidth * 0.98, y + obstacleHeight * 0.35);
+      context.lineTo(x + obstacleWidth * 0.88, y + obstacleHeight * 0.82);
+      context.closePath();
+      context.fill();
+      context.restore();
+    }
   }
 
   drawRidge(context, x, y, width, height) {
