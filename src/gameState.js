@@ -4,7 +4,7 @@ export class GameStateManager {
     this.level = level;
     this.chronograph = chronograph;
     this.collision = collision;
-    this.status = "running";
+    this.status = "paused";
     this.width = 0;
     this.height = 0;
     this.player = {
@@ -41,5 +41,9 @@ export class GameStateManager {
 
   togglePause() {
     this.status = this.status === "running" ? "paused" : "running";
+  }
+
+  start() {
+    this.status = "running";
   }
 }

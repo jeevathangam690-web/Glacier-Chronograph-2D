@@ -26,6 +26,11 @@ const gameState = new GameStateManager({
 const engine = new GameEngine({ canvas, gameState, ui, level });
 
 ui.setPauseHandler(() => gameState.togglePause());
-controls.setPauseHandler(() => gameState.togglePause());
+ui.setStartHandler(() => gameState.start());
+controls.setPauseHandler(() => {
+  if (ui.mode === "game") {
+    gameState.togglePause();
+  }
+});
 
 engine.start();
