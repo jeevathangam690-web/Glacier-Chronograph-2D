@@ -90,6 +90,7 @@ export class Spotlight {
     this.darkness = darkness;
     this.tintStrength = tintStrength;
     this.origin = { x: origin.x, y: origin.y };
+    this.visibilityMultiplier = 1;
     this.maskWidth = 0;
     this.maskHeight = 0;
     this.coneSize = 0;
@@ -109,13 +110,21 @@ export class Spotlight {
     }
   }
 
+  setVisibilityMultiplier(multiplier) {
+    if (!Number.isFinite(multiplier) || multiplier <= 0 || multiplier > 1) {
+      throw new RangeError("Spotlight visibility multiplier must be greater than 0 and no greater than 1.");
+    }
+
+    this.visibilityMultiplier = multiplier;
+  }
+
   isIlluminated(x, y, width, height) {
     const originX = width * this.origin.x;
     const originY = height * this.origin.y;
     const deltaX = x - originX;
     const deltaY = y - originY;
     const distance = Math.hypot(deltaX, deltaY);
-    const range = Math.min(width, height) * this.rangeFraction;
+    const range = Math.min(width, height) * this.rangeFraction * this.visibilityMultiplier;
     const targetAngle = Math.atan2(deltaY, deltaX);
     const angleDifference = Math.atan2(
       Math.sin(targetAngle - this.angleRadians),
@@ -131,7 +140,7 @@ export class Spotlight {
       return;
     }
 
-    const range = Math.min(width, height) * this.rangeFraction;
+    const range = Math.min(width, height) * this.rangeFraction * this.visibilityMultiplier;
     this.ensureCanvases(width, height, range);
 
     const originX = width * this.origin.x;

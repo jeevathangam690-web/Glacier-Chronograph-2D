@@ -386,6 +386,65 @@ a {
   font-size: 13px;
 }
 
+.expedition-result {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(4 16 25 / 58%);
+  backdrop-filter: blur(7px);
+}
+
+.expedition-result__card {
+  width: min(450px, 100%);
+  padding: 36px;
+  border: 1px solid rgb(177 231 226 / 28%);
+  border-radius: 7px;
+  background: rgb(7 27 40 / 95%);
+  text-align: center;
+  box-shadow: 0 24px 80px rgb(2 12 20 / 40%);
+}
+
+.expedition-result__card h2 {
+  margin: 4px 0 8px;
+  color: #effbfc;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.expedition-result__card > p:not(.hud__eyebrow) {
+  margin: 0;
+  color: #a9c1c7;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.expedition-result__actions {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  margin-top: 24px;
+}
+
+.expedition-result__actions [hidden] {
+  display: none;
+}
+
+.expedition-result__secondary {
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: #a9cbd0;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.expedition-result__secondary:hover {
+  color: #effbfc;
+}
+
 .resume-button {
   min-height: 40px;
   margin-top: 25px;
@@ -989,6 +1048,14 @@ a {
   font-size: 12px;
 }
 
+.level-progress {
+  margin: 12px 0 0;
+  color: #9bd2d2;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
 .level-grid {
   display: grid;
   margin-top: 30px;
@@ -1018,6 +1085,16 @@ button.level-card {
 button.level-card:hover {
   border-color: rgb(169 226 232 / 58%);
   transform: translateY(-3px);
+}
+
+button.level-card:disabled {
+  cursor: not-allowed;
+}
+
+button.level-card:disabled:hover {
+  border-color: rgb(190 229 234 / 15%);
+  transform: none;
+  box-shadow: none;
 }
 
 .level-card--selected {
@@ -1090,6 +1167,14 @@ button.level-card:hover {
   filter: hue-rotate(-18deg) brightness(0.65);
 }
 
+.level-card__landscape--fourth {
+  filter: hue-rotate(32deg) saturate(0.82) brightness(0.76);
+}
+
+.level-card__landscape--fifth {
+  filter: hue-rotate(-32deg) saturate(1.16) brightness(0.68);
+}
+
 .level-card__name {
   font-size: 13px;
   font-weight: 500;
@@ -1121,6 +1206,18 @@ button.level-card:hover {
   opacity: 0.57;
 }
 
+.level-card__difficulty {
+  margin-bottom: 5px;
+  color: #8fc9ca;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.level-card--locked .level-card__difficulty {
+  color: #91a6ac;
+}
+
 .level-card__lock {
   color: #bdd2d5;
   font-size: 14px;
@@ -1130,6 +1227,13 @@ button.level-card:hover {
   width: 230px;
   margin-top: 22px;
   padding: 0 16px;
+}
+
+.level-start:disabled {
+  border-color: rgb(174 219 225 / 14%);
+  background: rgb(144 199 207 / 5%);
+  color: #779098;
+  cursor: not-allowed;
 }
 
 .info-panel {
@@ -2361,6 +2465,14 @@ button.level-card:hover {
 
 .sync-feedback.is-failure {
   color: #efc994;
+}
+
+.mistake-readout {
+  margin: 6px 0 0;
+  color: #e8ad9e;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
 
 @media (max-width: 640px) {

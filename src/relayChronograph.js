@@ -59,6 +59,7 @@ export class RelayChronograph {
     beatPeriodSeconds = 1,
     toleranceDegrees = 15,
     stepDegrees = 15,
+    mistakeLimit = null,
     lanes,
     relays,
     requiredLaneIds,
@@ -74,6 +75,10 @@ export class RelayChronograph {
 
     if (!Number.isFinite(toleranceDegrees) || toleranceDegrees < 0 || toleranceDegrees > 180) {
       throw new RangeError("Synchronization tolerance must be between 0 and 180 degrees.");
+    }
+
+    if (mistakeLimit !== null && (!Number.isInteger(mistakeLimit) || mistakeLimit < 1)) {
+      throw new RangeError("Mistake limit must be a positive whole number or null.");
     }
 
     const configuredLanes = lanes || this.createLegacyLanes(relays || DEFAULT_LANES);
@@ -142,6 +147,8 @@ export class RelayChronograph {
     this.beatPeriodSeconds = beatPeriodSeconds;
     this.stepDegrees = stepDegrees;
     this.toleranceDegrees = toleranceDegrees;
+    this.mistakeLimit = mistakeLimit;
+    this.mistakeCount = 0;
     this.elapsedSeconds = 0;
     this.lastResult = null;
     this.lanes = normalizedLanes;
@@ -265,6 +272,8 @@ export class RelayChronograph {
       laneCount: requiredLanes.length,
       relayCount: requiredTargetCount,
       toleranceDegrees: this.toleranceDegrees,
+      mistakeCount: this.mistakeCount + Number(synchronizedCount !== requiredLanes.length),
+      mistakeLimit: this.mistakeLimit,
       lanes,
     };
 
@@ -275,6 +284,10 @@ export class RelayChronograph {
 
       this.bridgeActivationRequested = true;
     } else {
+      this.mistakeCount += 1;
+      this.lastResult.mistakeCount = this.mistakeCount;
+      this.lastResult.limitReached = this.mistakeLimit !== null &&
+        this.mistakeCount >= this.mistakeLimit;
       this.bridgeActivationRequested = false;
       this.bridgeActivationProgress = 0;
     }
@@ -300,6 +313,8 @@ export class RelayChronograph {
       beatsPerMinute: 60 / this.beatPeriodSeconds,
       stepDegrees: this.stepDegrees,
       toleranceDegrees: this.toleranceDegrees,
+      mistakeCount: this.mistakeCount,
+      mistakeLimit: this.mistakeLimit,
       selectedLaneId: this.selectedLaneId,
       selectedRelayId: selectedLane?.targets[0]?.id || null,
       bridgeActivationProgress: this.bridgeActivationProgress,

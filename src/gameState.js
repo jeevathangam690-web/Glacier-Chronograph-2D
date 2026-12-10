@@ -8,6 +8,7 @@ export class GameStateManager {
     relayChronograph,
     spotlight,
     hazards,
+    levelManager,
     relayConfigurations,
     collision,
   }) {
@@ -17,6 +18,7 @@ export class GameStateManager {
     this.relayChronograph = relayChronograph;
     this.spotlight = spotlight;
     this.hazards = hazards;
+    this.levelManager = levelManager;
     this.relayConfigurations = new Map(
       relayConfigurations.map((configuration) => [configuration.id, configuration]),
     );
@@ -33,6 +35,8 @@ export class GameStateManager {
 
     this.currentLevelId = initialConfiguration.id;
     this.levelName = initialConfiguration.name;
+    this.spotlightEnabled = initialConfiguration.spotlight?.enabled !== false;
+    this.completionSnapshot = null;
     this.relayChronograph.configure(initialConfiguration);
     this.spotlight?.configure(initialConfiguration.spotlight || {});
   }
@@ -42,10 +46,13 @@ export class GameStateManager {
       return;
     }
 
-    this.spotlight?.update(deltaTime);
+    if (this.spotlightEnabled) {
+      this.spotlight?.update(deltaTime);
+    }
     const bridgeActive = this.relayChronograph.isBridgeActive();
     this.hazards?.update(deltaTime, bridgeActive, this.player);
-    const blockedCornices = new Set();
+    this.spotlight?.setVisibilityMultiplier(this.hazards?.getVisibilityMultiplier() || 1);
+    const blockedHazards = new Set();
     this.player.update(
       deltaTime,
       this.controls,
@@ -56,16 +63,21 @@ export class GameStateManager {
         ...(this.hazards?.getObstacles(bridgeActive) || []),
       ],
       (obstacle) => {
-        if (obstacle.kind === "snow-cornice") {
-          blockedCornices.add(obstacle.id);
+        if (obstacle.kind === "snow-cornice" || obstacle.kind === "moving-snow") {
+          blockedHazards.add(obstacle.id);
         }
       },
     );
-    for (const hazardId of blockedCornices) {
+    for (const hazardId of blockedHazards) {
       this.hazards?.handleCollision(hazardId);
     }
     this.chronograph.update(deltaTime);
     this.relayChronograph.update(deltaTime);
+
+    if (this.levelManager && this.relayChronograph.isBridgeActive()) {
+      this.completionSnapshot = this.levelManager.completeLevel(this.currentLevelId);
+      this.status = "completed";
+    }
   }
 
   get hazardEnabled() {
@@ -75,8 +87,16 @@ export class GameStateManager {
   getHazardSnapshot() {
     return this.hazards?.getSnapshot(this.hazardEnabled) || {
       enabled: false,
+      blizzard: { active: false, visibilityMultiplier: 1 },
+      movingSnow: [],
       hazards: [],
     };
+  }
+
+  handleRelayTestResult(result) {
+    if (result.limitReached) {
+      this.status = "failed";
+    }
   }
 
   selectLaneAt(x, y) {
@@ -108,7 +128,9 @@ export class GameStateManager {
     const illuminationByTarget = new Map(
       nodes.map((node) => [
         node.id,
-        !this.spotlight || this.spotlight.isIlluminated(node.x, node.y, this.width, this.height),
+        !this.spotlightEnabled ||
+          !this.spotlight ||
+          this.spotlight.isIlluminated(node.x, node.y, this.width, this.height),
       ]),
     );
 
@@ -147,7 +169,11 @@ export class GameStateManager {
   }
 
   togglePause() {
-    this.status = this.status === "running" ? "paused" : "running";
+    if (this.status === "running") {
+      this.status = "paused";
+    } else if (this.status === "paused") {
+      this.status = "running";
+    }
   }
 
   start(levelId = this.currentLevelId) {
@@ -157,15 +183,20 @@ export class GameStateManager {
       throw new RangeError(`Unknown expedition: ${levelId}`);
     }
 
+    this.levelManager?.selectLevel(levelId);
     this.relayChronograph.configure(configuration);
+    this.level.configure(configuration.map);
+    this.spotlightEnabled = configuration.spotlight?.enabled !== false;
     this.spotlight?.configure(configuration.spotlight || {});
     this.hazards?.configure(
       configuration.hazards,
       this.level.getHazardZones(this.width, this.height),
     );
+    this.spotlight?.setVisibilityMultiplier(this.hazards?.getVisibilityMultiplier() || 1);
     this.chronograph.reset();
     this.currentLevelId = configuration.id;
     this.levelName = configuration.name;
+    this.completionSnapshot = null;
     this.player.setPosition(this.width * 0.56, this.height * 0.52);
     this.collision.constrainCircle(this.player, this.level.getBounds(this.width, this.height));
     this.status = "running";

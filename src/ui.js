@@ -12,6 +12,14 @@ export class GameUI {
     this.resumeButton = document.querySelector("#resume-button");
     this.mainMenu = document.querySelector("#main-menu");
     this.levelScreen = document.querySelector("#level-screen");
+    this.levelGrid = document.querySelector("#level-grid");
+    this.levelProgress = document.querySelector("#level-progress");
+    this.levelStartButton = document.querySelector("#level-start");
+    this.expeditionResult = document.querySelector("#expedition-result");
+    this.resultEyebrow = document.querySelector("#expedition-result-eyebrow");
+    this.resultTitle = document.querySelector("#expedition-result-title");
+    this.resultMessage = document.querySelector("#expedition-result-message");
+    this.resultContinue = document.querySelector("#expedition-continue");
     this.infoPanel = document.querySelector("#info-panel");
     this.chronographOpenButton = document.querySelector("#chronograph-open");
     this.chronographPanel = document.querySelector("#chronograph-panel");
@@ -21,11 +29,13 @@ export class GameUI {
     this.mode = "menu";
     this.pauseHandler = null;
     this.startHandler = null;
+    this.relayTestHandler = null;
     this.relayChronograph = null;
     this.laneInteractionHandler = () => true;
     this.gameState = null;
     this.lastPanelTrigger = null;
-    this.selectedLevelId = "blue-expanse";
+    this.selectedLevelId = null;
+    this.levelManager = null;
     this.laneMarkupSignature = "";
     this.laneElements = new Map();
 
@@ -52,6 +62,16 @@ export class GameUI {
 
   setStartHandler(handler) {
     this.startHandler = handler;
+  }
+
+  setRelayTestHandler(handler) {
+    this.relayTestHandler = handler;
+  }
+
+  setLevelManager(levelManager) {
+    this.levelManager = levelManager;
+    this.selectedLevelId = levelManager.getSnapshot().selectedLevelId;
+    this.renderLevelSelection();
   }
 
   setRelayChronograph(relayChronograph) {
@@ -97,7 +117,7 @@ export class GameUI {
         this.closeChronographPanel();
         break;
       case "test":
-        this.relayChronograph.testSynchronization();
+        this.relayTestHandler?.(this.relayChronograph.testSynchronization());
         this.renderChronographPanel();
         break;
       default:
@@ -176,6 +196,14 @@ export class GameUI {
       String(Math.round(snapshot.beatsPerMinute));
     document.querySelector("#master-beat-count").textContent =
       snapshot.beatCount.toString().padStart(3, "0");
+    const mistakeReadout = document.querySelector("#mistake-readout");
+    mistakeReadout.hidden = snapshot.mistakeLimit === null;
+
+    if (snapshot.mistakeLimit !== null) {
+      mistakeReadout.textContent =
+        `SYNCHRONIZATION MISTAKES ${snapshot.mistakeCount}/${snapshot.mistakeLimit}`;
+    }
+
     document.querySelector("#master-beat-indicator").style.setProperty(
       "--beat-intensity",
       intensity.toFixed(3),
@@ -473,9 +501,37 @@ export class GameUI {
         this.selectLevel(actionButton);
         break;
       case "start":
+        if (!this.levelManager?.isUnlocked(this.selectedLevelId)) {
+          return;
+        }
+
         this.closePanel(false);
+        this.expeditionResult.hidden = true;
         this.setMode("game");
         this.startHandler?.(this.selectedLevelId);
+        break;
+      case "continue-level": {
+        const nextLevelId = this.levelManager?.getNextLevelId(this.gameState.currentLevelId);
+
+        if (nextLevelId && this.levelManager.isUnlocked(nextLevelId)) {
+          this.selectedLevelId = nextLevelId;
+          this.expeditionResult.hidden = true;
+          this.setMode("game");
+          this.startHandler?.(nextLevelId);
+        }
+
+        break;
+      }
+      case "retry-level":
+        this.selectedLevelId = this.gameState.currentLevelId;
+        this.expeditionResult.hidden = true;
+        this.setMode("game");
+        this.startHandler?.(this.selectedLevelId);
+        break;
+      case "levels":
+        this.expeditionResult.hidden = true;
+        this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
+        this.setMode("levels");
         break;
       default:
         break;
@@ -483,17 +539,97 @@ export class GameUI {
   }
 
   selectLevel(selectedCard) {
-    for (const card of this.levelScreen.querySelectorAll("[data-menu-action='select-level']")) {
-      const isSelected = card === selectedCard;
-      card.classList.toggle("level-card--selected", isSelected);
-      card.setAttribute("aria-pressed", String(isSelected));
+    const levelId = selectedCard.dataset.levelId;
+
+    if (!this.levelManager.isUnlocked(levelId)) {
+      return;
     }
 
-    this.selectedLevelId = selectedCard.dataset.levelId;
-    const levelCards = [...this.levelScreen.querySelectorAll("[data-menu-action='select-level']")];
-    const levelNumber = String(levelCards.indexOf(selectedCard) + 1).padStart(2, "0");
-    const levelName = selectedCard.querySelector(".level-card__name").textContent;
-    this.levelFooterName.textContent = `${levelName.toUpperCase()} · SECTOR ${levelNumber}`;
+    this.selectedLevelId = this.levelManager.selectLevel(levelId);
+    this.renderLevelSelection();
+    this.levelGrid.querySelector(`[data-level-id="${levelId}"]`)?.focus();
+  }
+
+  renderLevelSelection() {
+    if (!this.levelManager) {
+      return;
+    }
+
+    const progress = this.levelManager.getSnapshot();
+    this.levelProgress.textContent =
+      `EXPEDITIONS COMPLETED ${progress.completedCount}/${progress.totalCount} · ` +
+      `${progress.unlockedCount}/${progress.totalCount} UNLOCKED`;
+    this.levelGrid.replaceChildren();
+
+    for (const level of progress.levels) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      card.dataset.menuAction = "select-level";
+      card.dataset.levelId = level.id;
+      card.disabled = !level.unlocked;
+      card.setAttribute("aria-pressed", String(level.id === this.selectedLevelId));
+
+      if (level.id === this.selectedLevelId) {
+        card.classList.add("level-card--selected");
+      }
+
+      if (!level.unlocked) {
+        card.classList.add("level-card--locked");
+      }
+
+      const levelNumber = document.createElement("span");
+      levelNumber.className = "level-card__number";
+      levelNumber.append(document.createTextNode(
+        `${String(level.number).padStart(2, "0")} `,
+      ));
+      const separator = document.createElement("i");
+      levelNumber.append(separator, document.createTextNode(
+        level.completed ? "COMPLETE" : level.unlocked ? "UNLOCKED" : "LOCKED",
+      ));
+
+      const landscape = document.createElement("span");
+      const landscapeVariant = ["", "second", "third", "fourth", "fifth"][level.number - 1];
+      landscape.className = `level-card__landscape${landscapeVariant
+        ? ` level-card__landscape--${landscapeVariant}`
+        : ""}`;
+      landscape.setAttribute("aria-hidden", "true");
+      landscape.append(document.createElement("span"));
+
+      const difficulty = document.createElement("span");
+      difficulty.className = "level-card__difficulty";
+      difficulty.textContent = level.difficulty.toUpperCase();
+
+      const name = document.createElement("span");
+      name.className = "level-card__name";
+      name.textContent = level.name;
+
+      const detail = document.createElement("span");
+      detail.className = "level-card__detail";
+      detail.textContent = level.description;
+
+      card.append(levelNumber, landscape, difficulty, name, detail);
+
+      if (level.completed) {
+        const marker = document.createElement("span");
+        marker.className = "level-card__marker";
+        marker.setAttribute("aria-hidden", "true");
+        marker.textContent = "✓";
+        card.append(marker);
+      }
+
+      this.levelGrid.append(card);
+    }
+
+    const selectedLevel = progress.levels.find((level) =>
+      level.id === this.selectedLevelId && level.unlocked,
+    );
+    this.levelStartButton.disabled = !selectedLevel;
+
+    if (selectedLevel) {
+      this.levelFooterName.textContent =
+        `${selectedLevel.name.toUpperCase()} · ${selectedLevel.difficulty.toUpperCase()}`;
+    }
   }
 
   openPanel(name, trigger) {
@@ -534,6 +670,12 @@ export class GameUI {
     this.mode = mode;
     this.mainMenu.hidden = mode !== "menu";
     this.levelScreen.hidden = mode !== "levels";
+    this.expeditionResult.hidden = true;
+
+    if (mode === "levels") {
+      this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
+      this.renderLevelSelection();
+    }
 
     if (mode !== "game") {
       this.closeChronographPanel(false);
@@ -552,32 +694,74 @@ export class GameUI {
     }
 
     const isPaused = gameState.status === "paused";
-    this.status.textContent = isPaused ? "Expedition paused" : "Expedition active";
+    this.status.textContent = isPaused
+      ? "Expedition paused"
+      : gameState.status === "completed"
+        ? "Expedition complete"
+        : gameState.status === "failed"
+          ? "Expedition failed"
+          : "Expedition active";
     this.clock.textContent = gameState.chronograph.getDisplayTime();
     this.levelName.textContent = gameState.levelName;
     this.pauseLabel.textContent = isPaused ? "Resume" : "Pause";
     this.pauseButton.setAttribute("aria-pressed", String(isPaused));
     this.pauseOverlay.hidden = !isPaused;
     this.updateHazardStatus(gameState.getHazardSnapshot());
+    this.updateExpeditionResult(gameState);
 
     if (!this.chronographPanel.hidden) {
       this.renderChronographPanel();
     }
   }
 
-  updateHazardStatus(snapshot) {
-    this.hazardStatus.hidden = !snapshot.enabled;
-
-    if (!snapshot.enabled || snapshot.hazards.length === 0) {
+  updateExpeditionResult(gameState) {
+    if (gameState.status !== "completed" && gameState.status !== "failed") {
+      this.expeditionResult.hidden = true;
       return;
     }
 
-    const dangerousHazard = snapshot.hazards.find((hazard) => hazard.state === "dangerous");
+    const isComplete = gameState.status === "completed";
+    const level = this.levelManager.getLevel(gameState.currentLevelId);
+    const nextLevelId = this.levelManager.getNextLevelId(gameState.currentLevelId);
+    const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
+    this.resultEyebrow.textContent = isComplete
+      ? `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
+      : "CHRONOGRAPH RESET REQUIRED";
+    this.resultTitle.textContent = isComplete
+      ? "The bridge is active"
+      : "Chronograph destabilized";
+    this.resultMessage.textContent = isComplete
+      ? nextLevel
+        ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
+        : "All five expeditions are complete. The master chronograph is synchronized."
+      : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
+    this.resultContinue.hidden = !isComplete || !nextLevel;
+    this.resultContinue.textContent = nextLevel
+      ? `Continue to ${nextLevel.name}`
+      : "Expedition complete";
+    this.resultContinue.disabled = !nextLevel;
+    this.expeditionResult.hidden = false;
+  }
 
-    if (dangerousHazard) {
+  updateHazardStatus(snapshot) {
+    const blizzardActive = snapshot.blizzard?.active || false;
+    this.hazardStatus.hidden = !snapshot.enabled && !blizzardActive;
+
+    if (snapshot.enabled && snapshot.hazards.some((hazard) => hazard.state === "dangerous")) {
+      const dangerousHazard = snapshot.hazards.find((hazard) => hazard.state === "dangerous");
       const crossing = dangerousHazard.bridgeId.split("-")[0].toUpperCase();
       this.hazardStatus.dataset.state = "dangerous";
       this.hazardStatus.textContent = `UNSAFE BRIDGE · ${crossing}`;
+      return;
+    }
+
+    if (blizzardActive) {
+      this.hazardStatus.dataset.state = "warning";
+      this.hazardStatus.textContent = "BLIZZARD · VISIBILITY LOW";
+      return;
+    }
+
+    if (!snapshot.enabled || snapshot.hazards.length === 0) {
       return;
     }
 

@@ -1,6 +1,45 @@
 export class GlacierLevel {
   constructor() {
     this.mapLayout = null;
+    this.mapConfiguration = {
+      variant: "default",
+      bridgeCount: 3,
+      crossingY: 0.64,
+      westernBridgeX: 0.34,
+      easternBridgeX: 0.71,
+      upperBridgeX: 0.77,
+      upperBridgeY: 0.31,
+      fissureWidthFraction: 0.038,
+      bridgeWidthFraction: 0.095,
+    };
+  }
+
+  configure(configuration = {}) {
+    const nextConfiguration = { ...this.mapConfiguration, ...configuration };
+
+    if (!Number.isInteger(nextConfiguration.bridgeCount) ||
+      nextConfiguration.bridgeCount < 1 ||
+      nextConfiguration.bridgeCount > 3) {
+      throw new RangeError("A glacier map must contain one to three bridge crossings.");
+    }
+
+    for (const key of [
+      "crossingY",
+      "westernBridgeX",
+      "easternBridgeX",
+      "upperBridgeX",
+      "upperBridgeY",
+      "fissureWidthFraction",
+      "bridgeWidthFraction",
+    ]) {
+      if (!Number.isFinite(nextConfiguration[key]) || nextConfiguration[key] <= 0 ||
+        nextConfiguration[key] >= 1) {
+        throw new RangeError(`Map setting ${key} must be a positive normalized value below 1.`);
+      }
+    }
+
+    this.mapConfiguration = nextConfiguration;
+    this.mapLayout = null;
   }
 
   getBounds(width, height) {
@@ -22,41 +61,46 @@ export class GlacierLevel {
 
     const bounds = this.getBounds(width, height);
     const scale = Math.min(width, height);
-    const fissureWidth = Math.max(16, scale * 0.038);
-    const crossFissureY = bounds.top + (bounds.bottom - bounds.top) * 0.64;
+    const mapConfiguration = this.mapConfiguration;
+    const fissureWidth = Math.max(16, scale * mapConfiguration.fissureWidthFraction);
+    const crossFissureY = bounds.top +
+      (bounds.bottom - bounds.top) * mapConfiguration.crossingY;
     const bridgeOne = {
       id: "western-crossing",
-      x: width * 0.34,
+      x: width * mapConfiguration.westernBridgeX,
       y: crossFissureY,
-      width: scale * 0.095,
+      width: scale * mapConfiguration.bridgeWidthFraction,
       height: scale * 0.12,
       orientation: "vertical",
     };
     const bridgeTwo = {
       id: "eastern-crossing",
-      x: width * 0.71,
+      x: width * mapConfiguration.easternBridgeX,
       y: crossFissureY,
-      width: scale * 0.095,
+      width: scale * mapConfiguration.bridgeWidthFraction,
       height: scale * 0.12,
       orientation: "vertical",
     };
-    const upperFissureX = width * 0.77;
+    const upperFissureX = width * mapConfiguration.upperBridgeX;
     const upperFissureTop = bounds.top + scale * 0.08;
     const upperFissureBottom = crossFissureY - fissureWidth * 0.8;
     const upperBridge = {
       id: "upper-crossing",
       x: upperFissureX,
-      y: height * 0.31,
+      y: height * mapConfiguration.upperBridgeY,
       width: scale * 0.14,
       height: scale * 0.085,
       orientation: "horizontal",
     };
     const bridgeGap = upperBridge.height;
     const fissures = [];
+    const bridges = [bridgeOne, bridgeTwo, upperBridge]
+      .slice(0, mapConfiguration.bridgeCount);
 
     const horizontalStart = bounds.left + scale * 0.02;
     const horizontalEnd = bounds.right - scale * 0.02;
-    const horizontalGaps = [bridgeOne, bridgeTwo]
+    const horizontalGaps = bridges
+      .filter((bridge) => bridge.orientation === "vertical")
       .map((bridge) => ({
         start: bridge.x - bridge.width / 2,
         end: bridge.x + bridge.width / 2,
@@ -85,10 +129,12 @@ export class GlacierLevel {
       orientation: "horizontal",
     });
 
-    const verticalGaps = [{
-      start: upperBridge.y - bridgeGap / 2,
-      end: upperBridge.y + bridgeGap / 2,
-    }];
+    const verticalGaps = bridges
+      .filter((bridge) => bridge.orientation === "horizontal")
+      .map((bridge) => ({
+        start: bridge.y - bridgeGap / 2,
+        end: bridge.y + bridgeGap / 2,
+      }));
     segmentStart = upperFissureTop;
 
     for (const gap of verticalGaps) {
@@ -114,7 +160,6 @@ export class GlacierLevel {
 
     const rocks = this.getRockFormations(width, height, scale);
     const obstacles = [...fissures, ...rocks];
-    const bridges = [bridgeOne, bridgeTwo, upperBridge];
     const hazardZones = bridges.map((bridge) => bridge.orientation === "vertical"
       ? {
         id: bridge.id,
@@ -150,6 +195,7 @@ export class GlacierLevel {
       width,
       height,
       scale,
+      variant: mapConfiguration.variant,
       bounds,
       fissures,
       rocks,

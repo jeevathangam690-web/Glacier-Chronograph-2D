@@ -1,5 +1,33 @@
 const TAU = Math.PI * 2;
 
+function circleIntersectsRectangle(circle, bounds) {
+  const closestX = Math.max(bounds.x, Math.min(circle.x, bounds.x + bounds.width));
+  const closestY = Math.max(bounds.y, Math.min(circle.y, bounds.y + bounds.height));
+  const offsetX = circle.x - closestX;
+  const offsetY = circle.y - closestY;
+
+  return offsetX * offsetX + offsetY * offsetY < circle.radius * circle.radius;
+}
+
+function moveCircleOutsideRectangle(circle, bounds) {
+  if (!circleIntersectsRectangle(circle, bounds)) {
+    return false;
+  }
+
+  const edges = [
+    { distance: circle.x - (bounds.x - circle.radius), axis: "x", value: bounds.x - circle.radius - 1 },
+    { distance: bounds.x + bounds.width + circle.radius - circle.x, axis: "x", value: bounds.x + bounds.width + circle.radius + 1 },
+    { distance: circle.y - (bounds.y - circle.radius), axis: "y", value: bounds.y - circle.radius - 1 },
+    { distance: bounds.y + bounds.height + circle.radius - circle.y, axis: "y", value: bounds.y + bounds.height + circle.radius + 1 },
+  ];
+  const nearestEdge = edges.reduce((nearest, edge) =>
+    edge.distance < nearest.distance ? edge : nearest,
+  );
+
+  circle[nearestEdge.axis] = nearestEdge.value;
+  return true;
+}
+
 export class SnowCornice {
   constructor({
     id,
@@ -156,37 +184,11 @@ export class SnowCornice {
   }
 
   intersectsCircle(circle) {
-    const closestX = Math.max(
-      this.bounds.x,
-      Math.min(circle.x, this.bounds.x + this.bounds.width),
-    );
-    const closestY = Math.max(
-      this.bounds.y,
-      Math.min(circle.y, this.bounds.y + this.bounds.height),
-    );
-    const offsetX = circle.x - closestX;
-    const offsetY = circle.y - closestY;
-
-    return offsetX * offsetX + offsetY * offsetY < circle.radius * circle.radius;
+    return circleIntersectsRectangle(circle, this.bounds);
   }
 
   moveCircleOut(circle) {
-    if (!this.intersectsCircle(circle)) {
-      return false;
-    }
-
-    const edges = [
-      { distance: circle.x - (this.bounds.x - circle.radius), axis: "x", value: this.bounds.x - circle.radius - 1 },
-      { distance: this.bounds.x + this.bounds.width + circle.radius - circle.x, axis: "x", value: this.bounds.x + this.bounds.width + circle.radius + 1 },
-      { distance: circle.y - (this.bounds.y - circle.radius), axis: "y", value: this.bounds.y - circle.radius - 1 },
-      { distance: this.bounds.y + this.bounds.height + circle.radius - circle.y, axis: "y", value: this.bounds.y + this.bounds.height + circle.radius + 1 },
-    ];
-    const nearestEdge = edges.reduce((nearest, edge) =>
-      edge.distance < nearest.distance ? edge : nearest,
-    );
-
-    circle[nearestEdge.axis] = nearestEdge.value;
-    return true;
+    return moveCircleOutsideRectangle(circle, this.bounds);
   }
 
   draw(context, time, visibleState = this.state) {
@@ -243,6 +245,181 @@ export class SnowCornice {
   }
 }
 
+export class MovingSnowHazard {
+  constructor({
+    id,
+    start,
+    end,
+    widthFraction,
+    heightFraction,
+    speedFractionPerSecond,
+    phase = 0,
+  }) {
+    if (!id || !start || !end) {
+      throw new TypeError("A moving snow hazard requires an id and path endpoints.");
+    }
+
+    for (const [name, point] of [["start", start], ["end", end]]) {
+      if (
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y) ||
+        point.x < 0 ||
+        point.x > 1 ||
+        point.y < 0 ||
+        point.y > 1
+      ) {
+        throw new RangeError(`Moving snow hazard ${name} must use normalized coordinates.`);
+      }
+    }
+
+    if (
+      !Number.isFinite(widthFraction) ||
+      widthFraction <= 0 ||
+      widthFraction > 0.5 ||
+      !Number.isFinite(heightFraction) ||
+      heightFraction <= 0 ||
+      heightFraction > 0.5 ||
+      !Number.isFinite(speedFractionPerSecond) ||
+      speedFractionPerSecond <= 0 ||
+      !Number.isFinite(phase) ||
+      phase < 0 ||
+      phase > 1
+    ) {
+      throw new RangeError("Moving snow hazard size, speed, and phase must be valid positive fractions.");
+    }
+
+    this.id = id;
+    this.start = { ...start };
+    this.end = { ...end };
+    this.widthFraction = widthFraction;
+    this.heightFraction = heightFraction;
+    this.speedFractionPerSecond = speedFractionPerSecond;
+    this.progress = phase;
+    this.direction = phase === 1 ? -1 : 1;
+    this.width = 0;
+    this.height = 0;
+    this.bounds = { x: 0, y: 0, width: 0, height: 0 };
+    this.setViewport(0, 0);
+  }
+
+  setViewport(width, height) {
+    this.width = width;
+    this.height = height;
+    this.updateBounds();
+  }
+
+  updateBounds() {
+    const centerX = this.width * (
+      this.start.x + (this.end.x - this.start.x) * this.progress
+    );
+    const centerY = this.height * (
+      this.start.y + (this.end.y - this.start.y) * this.progress
+    );
+    const size = Math.min(this.width, this.height);
+    const hazardWidth = size * this.widthFraction;
+    const hazardHeight = size * this.heightFraction;
+    this.bounds = {
+      x: centerX - hazardWidth / 2,
+      y: centerY - hazardHeight / 2,
+      width: hazardWidth,
+      height: hazardHeight,
+    };
+  }
+
+  update(deltaTime) {
+    if (!Number.isFinite(deltaTime) || deltaTime < 0) {
+      throw new RangeError("Moving snow delta time must be a non-negative number.");
+    }
+
+    this.progress += this.speedFractionPerSecond * deltaTime * this.direction;
+
+    while (this.progress > 1 || this.progress < 0) {
+      if (this.progress > 1) {
+        this.progress = 2 - this.progress;
+        this.direction = -1;
+      } else {
+        this.progress = -this.progress;
+        this.direction = 1;
+      }
+    }
+
+    this.updateBounds();
+  }
+
+  getCollisionObstacle() {
+    return { ...this.bounds, id: this.id, kind: "moving-snow" };
+  }
+
+  moveCircleOut(circle) {
+    return moveCircleOutsideRectangle(circle, this.bounds);
+  }
+
+  draw(context, time) {
+    const { x, y, width, height } = this.bounds;
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+    const shimmer = 0.72 + Math.sin(time * 3 + this.progress * TAU) * 0.12;
+
+    context.save();
+    context.globalAlpha = shimmer;
+    context.fillStyle = "rgba(189, 226, 232, 0.42)";
+    context.strokeStyle = "rgba(226, 251, 249, 0.72)";
+    context.lineWidth = Math.max(1, height * 0.08);
+    context.beginPath();
+    context.ellipse(centerX, centerY, width * 0.48, height * 0.42, 0, 0, TAU);
+    context.fill();
+    context.stroke();
+    context.globalAlpha *= 0.72;
+    context.fillStyle = "#e9fbf7";
+
+    for (let index = 0; index < 3; index += 1) {
+      const flakeX = centerX + (index - 1) * width * 0.22;
+      const flakeY = centerY + Math.sin(time * 2 + index) * height * 0.12;
+      context.beginPath();
+      context.arc(flakeX, flakeY, Math.max(1.2, height * 0.08), 0, TAU);
+      context.fill();
+    }
+
+    context.restore();
+  }
+}
+
+class BlizzardCycle {
+  constructor({
+    calmDurationSeconds,
+    blizzardDurationSeconds,
+    visibilityMultiplier,
+  }) {
+    if (
+      !Number.isFinite(calmDurationSeconds) ||
+      calmDurationSeconds <= 0 ||
+      !Number.isFinite(blizzardDurationSeconds) ||
+      blizzardDurationSeconds <= 0 ||
+      !Number.isFinite(visibilityMultiplier) ||
+      visibilityMultiplier <= 0 ||
+      visibilityMultiplier > 1
+    ) {
+      throw new RangeError("Blizzard timing and visibility must use positive finite values.");
+    }
+
+    this.calmDurationSeconds = calmDurationSeconds;
+    this.blizzardDurationSeconds = blizzardDurationSeconds;
+    this.visibilityMultiplier = visibilityMultiplier;
+    this.periodSeconds = calmDurationSeconds + blizzardDurationSeconds;
+    this.elapsed = 0;
+    this.active = false;
+  }
+
+  update(deltaTime) {
+    this.elapsed += deltaTime;
+    const phase = this.elapsed % this.periodSeconds;
+    const nextActive = phase >= this.calmDurationSeconds;
+    const changed = nextActive !== this.active;
+    this.active = nextActive;
+    return changed;
+  }
+}
+
 class FallingParticles {
   constructor() {
     this.particles = [];
@@ -260,12 +437,13 @@ class FallingParticles {
     );
   }
 
-  update(deltaTime) {
+  update(deltaTime, snowfallPerSecond) {
     this.elapsed += deltaTime;
     this.spawnElapsed += deltaTime;
+    const spawnInterval = snowfallPerSecond > 0 ? 1 / snowfallPerSecond : Infinity;
 
-    while (this.spawnElapsed >= 0.16 && this.particles.length < 72) {
-      this.spawnElapsed -= 0.16;
+    while (this.spawnElapsed >= spawnInterval && this.particles.length < 72) {
+      this.spawnElapsed -= spawnInterval;
       this.particles.push({
         x: Math.random() * this.width,
         y: -3,
@@ -346,48 +524,76 @@ export class HazardSystem {
 
     this.onSound = onSound;
     this.hazards = [];
+    this.movingSnowHazards = [];
     this.particles = new FallingParticles();
     this.enabled = false;
+    this.cornicesEnabled = false;
+    this.snowfallPerSecond = 0;
+    this.blizzard = null;
     this.elapsed = 0;
     this.collisionTimes = new Map();
   }
 
   configure(configuration, zones) {
+    if (!configuration || typeof configuration !== "object") {
+      throw new TypeError("A hazard configuration is required for every expedition.");
+    }
+
     const {
+      enabled = true,
+      cornices = true,
       safeDurationSeconds,
       warningDurationSeconds,
       dangerousDurationSeconds,
       phaseOffsetsSeconds = {},
-    } = configuration || {};
+      movingSnow = [],
+      blizzard = null,
+      snowfallPerSecond = 6.25,
+    } = configuration;
 
-    for (const [name, value] of Object.entries({
-      safeDurationSeconds,
-      warningDurationSeconds,
-      dangerousDurationSeconds,
-    })) {
-      if (!Number.isFinite(value) || value <= 0) {
-        throw new RangeError(`${name} must be a positive finite duration.`);
+    if (!Number.isFinite(snowfallPerSecond) || snowfallPerSecond < 0) {
+      throw new RangeError("Snowfall rate must be a non-negative finite value.");
+    }
+
+    if (!Array.isArray(movingSnow)) {
+      throw new TypeError("Moving snow hazards must be configured as an array.");
+    }
+
+    if (enabled && cornices) {
+      for (const [name, value] of Object.entries({
+        safeDurationSeconds,
+        warningDurationSeconds,
+        dangerousDurationSeconds,
+      })) {
+        if (!Number.isFinite(value) || value <= 0) {
+          throw new RangeError(`${name} must be a positive finite duration.`);
+        }
+      }
+
+      if (!Array.isArray(zones) || zones.length === 0) {
+        throw new TypeError("Cornice configuration requires bridge zones.");
+      }
+
+      if (!phaseOffsetsSeconds || typeof phaseOffsetsSeconds !== "object" || Array.isArray(phaseOffsetsSeconds)) {
+        throw new TypeError("Cornice phase offsets must be configured by bridge id.");
+      }
+
+      const zoneIds = zones.map((zone) => zone.id);
+
+      if (zoneIds.some((id) => !id) || new Set(zoneIds).size !== zoneIds.length) {
+        throw new RangeError("Cornice bridge zone ids must be present and unique.");
       }
     }
 
-    if (!Array.isArray(zones) || zones.length === 0) {
-      throw new TypeError("Hazard configuration requires bridge zones.");
-    }
-
-    if (!phaseOffsetsSeconds || typeof phaseOffsetsSeconds !== "object" || Array.isArray(phaseOffsetsSeconds)) {
-      throw new TypeError("Cornice phase offsets must be configured by bridge id.");
-    }
-
-    const zoneIds = zones.map((zone) => zone.id);
-
-    if (zoneIds.some((id) => !id) || new Set(zoneIds).size !== zoneIds.length) {
-      throw new RangeError("Cornice bridge zone ids must be present and unique.");
-    }
-
     this.elapsed = 0;
+    this.enabled = enabled;
+    this.cornicesEnabled = enabled && cornices;
+    this.snowfallPerSecond = enabled ? snowfallPerSecond : 0;
     this.collisionTimes.clear();
     this.particles.particles = [];
-    this.hazards = zones.map((zone) => new SnowCornice({
+    this.particles.spawnElapsed = 0;
+    this.particles.elapsed = 0;
+    this.hazards = this.cornicesEnabled ? zones.map((zone) => new SnowCornice({
       id: `cornice-${zone.id}`,
       bridgeId: zone.id,
       bounds: zone,
@@ -397,7 +603,15 @@ export class HazardSystem {
       phaseOffsetSeconds: phaseOffsetsSeconds[zone.id] ?? 0,
       onStateChange: (hazard, state, previousState) =>
         this.handleStateChange(hazard, state, previousState),
-    }));
+    })) : [];
+    this.movingSnowHazards = enabled
+      ? movingSnow.map((configuration) => {
+        const hazard = new MovingSnowHazard(configuration);
+        hazard.setViewport(this.particles.width, this.particles.height);
+        return hazard;
+      })
+      : [];
+    this.blizzard = enabled && blizzard ? new BlizzardCycle(blizzard) : null;
   }
 
   setZones(zones) {
@@ -410,42 +624,68 @@ export class HazardSystem {
         hazard.setBounds(zone);
       }
     }
+
+    for (const hazard of this.movingSnowHazards) {
+      hazard.setViewport(this.particles.width, this.particles.height);
+    }
   }
 
   resize(width, height) {
     this.particles.resize(width, height);
+
+    for (const hazard of this.movingSnowHazards) {
+      hazard.setViewport(width, height);
+    }
   }
 
   update(deltaTime, bridgeActive, player) {
     this.elapsed += deltaTime;
-    this.particles.update(deltaTime);
-    this.enabled = bridgeActive;
+    const blizzardChanged = this.blizzard?.update(deltaTime) || false;
+    const snowfallMultiplier = this.blizzard?.active ? 2.8 : 1;
+    this.particles.update(
+      deltaTime,
+      this.enabled ? this.snowfallPerSecond * snowfallMultiplier : 0,
+    );
 
-    if (!bridgeActive) {
-      return;
+    if (blizzardChanged) {
+      this.onSound(this.blizzard.active ? "blizzard-start" : "blizzard-end", {});
     }
 
-    for (const hazard of this.hazards) {
-      const transitions = hazard.update(deltaTime);
+    for (const hazard of this.movingSnowHazards) {
+      hazard.update(deltaTime);
 
-      if (
-        hazard.state === "dangerous" &&
-        transitions.some((transition) => transition.state === "dangerous") &&
-        hazard.moveCircleOut(player)
-      ) {
+      if (hazard.moveCircleOut(player)) {
         this.handleCollision(hazard.id);
+      }
+    }
+
+    if (bridgeActive && this.cornicesEnabled) {
+      for (const hazard of this.hazards) {
+        const transitions = hazard.update(deltaTime);
+
+        if (
+          hazard.state === "dangerous" &&
+          transitions.some((transition) => transition.state === "dangerous") &&
+          hazard.moveCircleOut(player)
+        ) {
+          this.handleCollision(hazard.id);
+        }
       }
     }
   }
 
   getObstacles(bridgeActive) {
-    if (!bridgeActive) {
+    if (!this.enabled) {
       return [];
     }
 
-    return this.hazards
-      .map((hazard) => hazard.getCollisionObstacle())
-      .filter(Boolean);
+    const corniceObstacles = bridgeActive && this.cornicesEnabled
+      ? this.hazards.map((hazard) => hazard.getCollisionObstacle()).filter(Boolean)
+      : [];
+    return [
+      ...this.movingSnowHazards.map((hazard) => hazard.getCollisionObstacle()),
+      ...corniceObstacles,
+    ];
   }
 
   handleStateChange(hazard, state) {
@@ -459,7 +699,8 @@ export class HazardSystem {
   }
 
   handleCollision(hazardId) {
-    const hazard = this.hazards.find((item) => item.id === hazardId);
+    const hazard = this.hazards.find((item) => item.id === hazardId) ||
+      this.movingSnowHazards.find((item) => item.id === hazardId);
     const lastCollisionTime = this.collisionTimes.has(hazardId)
       ? this.collisionTimes.get(hazardId)
       : -Infinity;
@@ -474,11 +715,19 @@ export class HazardSystem {
 
   getSnapshot(bridgeActive = this.enabled) {
     return {
-      enabled: bridgeActive,
+      enabled: this.enabled && this.cornicesEnabled && bridgeActive,
+      blizzard: {
+        active: Boolean(this.blizzard?.active),
+        visibilityMultiplier: this.getVisibilityMultiplier(),
+      },
+      movingSnow: this.movingSnowHazards.map((hazard) => ({
+        id: hazard.id,
+        bounds: { ...hazard.bounds },
+      })),
       hazards: this.hazards.map((hazard) => ({
         id: hazard.id,
         bridgeId: hazard.bridgeId,
-        state: bridgeActive ? hazard.state : "safe",
+        state: bridgeActive && this.cornicesEnabled ? hazard.state : "safe",
         secondsUntilDanger: hazard.getSecondsUntilDanger(),
         secondsUntilSafe: hazard.getSecondsUntilSafe(),
         bounds: { ...hazard.bounds },
@@ -486,9 +735,17 @@ export class HazardSystem {
     };
   }
 
+  getVisibilityMultiplier() {
+    return this.blizzard?.active ? this.blizzard.visibilityMultiplier : 1;
+  }
+
   draw(context, bridgeActive = this.enabled) {
+    for (const hazard of this.movingSnowHazards) {
+      hazard.draw(context, this.elapsed);
+    }
+
     for (const hazard of this.hazards) {
-      const state = bridgeActive ? hazard.state : "safe";
+      const state = bridgeActive && this.cornicesEnabled ? hazard.state : "safe";
       hazard.draw(context, this.elapsed, state);
     }
 
