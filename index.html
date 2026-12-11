@@ -299,6 +299,8 @@
           <h1>Expedition paused</h1>
           <p>Your chronometer is standing by.</p>
           <button id="resume-button" class="resume-button" type="button">Resume expedition</button>
+          <button id="pause-restart" class="expedition-result__secondary" type="button">Restart level</button>
+          <button id="pause-menu" class="expedition-result__secondary" type="button">Return to main menu</button>
         </div>
       </div>
 
@@ -314,7 +316,8 @@
           </div>
           <div class="expedition-result__actions">
             <button id="expedition-continue" class="resume-button" type="button" data-menu-action="continue-level">Continue</button>
-            <button class="expedition-result__secondary" type="button" data-menu-action="retry-level">Replay level</button>
+            <button id="result-restart" class="expedition-result__secondary" type="button" data-menu-action="retry-level">Replay level</button>
+            <button class="expedition-result__secondary" type="button" data-menu-action="main-menu">Main menu</button>
             <button class="expedition-result__secondary" type="button" data-menu-action="levels">Expeditions</button>
           </div>
         </div>

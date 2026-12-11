@@ -20,6 +20,10 @@ export class GameEngine {
   }
 
   start() {
+    if (this.frameId !== null) {
+      return;
+    }
+
     this.resize();
     window.addEventListener("resize", this.handleResize);
     this.frameId = window.requestAnimationFrame(this.frame);
@@ -46,6 +50,15 @@ export class GameEngine {
     this.gameState.update(deltaTime);
     this.render();
     this.frameId = window.requestAnimationFrame(this.frame);
+  }
+
+  stop() {
+    if (this.frameId !== null) {
+      window.cancelAnimationFrame(this.frameId);
+      this.frameId = null;
+    }
+
+    this.previousTime = 0;
   }
 
   render() {

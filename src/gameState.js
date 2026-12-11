@@ -97,8 +97,7 @@ export class GameStateManager {
     }
 
     if (this.relayChronograph.isSynchronizationWindowExpired()) {
-      this.status = "failed";
-      this.onSound("game-over");
+      this.failCurrentLevel();
       return;
     }
 
@@ -125,8 +124,19 @@ export class GameStateManager {
     }
 
     this.completionSnapshot = this.levelManager?.completeLevel(this.currentLevelId) || null;
-    this.status = "completed";
+    this.status = this.currentLevelId === "master-chronograph"
+      ? "victory"
+      : "completed";
     this.onSound("level-complete");
+  }
+
+  failCurrentLevel() {
+    if (this.status === "failed") {
+      return;
+    }
+
+    this.status = "failed";
+    this.onSound("game-over");
   }
 
   updateTutorialGuide(bridgeActive) {
@@ -452,8 +462,7 @@ export class GameStateManager {
     }
 
     if (result.limitReached) {
-      this.status = "failed";
-      this.onSound("game-over");
+      this.failCurrentLevel();
     }
   }
 
@@ -666,6 +675,32 @@ export class GameStateManager {
     }
   }
 
+  pause() {
+    if (this.status === "running") {
+      this.status = "paused";
+    }
+  }
+
+  resume() {
+    if (this.status === "paused") {
+      this.status = "running";
+    }
+  }
+
+  restartCurrentLevel() {
+    this.start(this.currentLevelId);
+  }
+
+  returnToMenu() {
+    this.status = "paused";
+    this.controls.clearKeys();
+    this.closeChronograph();
+  }
+
+  closeChronograph() {
+    this.relayChronograph.invalidateSynchronization();
+  }
+
   start(levelId = this.currentLevelId) {
     const configuration = this.relayConfigurations.get(levelId);
 
@@ -674,6 +709,7 @@ export class GameStateManager {
     }
 
     this.levelManager?.selectLevel(levelId);
+    this.controls.clearKeys();
     this.relayChronograph.configure(configuration);
     this.level.configure(configuration.map);
     this.spotlightEnabled = configuration.spotlight?.enabled !== false;
@@ -693,6 +729,8 @@ export class GameStateManager {
     this.completionSnapshot = null;
     this.lastMovementSoundTime = this.chronograph.elapsedSeconds;
     this.player.setPosition(this.width * 0.56, this.height * 0.52);
+    this.player.target = null;
+    this.player.isWalking = false;
     this.collision.constrainCircle(this.player, this.level.getBounds(this.width, this.height));
     this.status = "running";
   }

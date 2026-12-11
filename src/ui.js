@@ -27,6 +27,8 @@ export class GameUI {
     this.pauseLabel = document.querySelector("#pause-label");
     this.pauseOverlay = document.querySelector("#pause-overlay");
     this.resumeButton = document.querySelector("#resume-button");
+    this.pauseRestartButton = document.querySelector("#pause-restart");
+    this.pauseMenuButton = document.querySelector("#pause-menu");
     this.mainMenu = document.querySelector("#main-menu");
     this.levelScreen = document.querySelector("#level-screen");
     this.levelGrid = document.querySelector("#level-grid");
@@ -40,6 +42,7 @@ export class GameUI {
     this.resultTime = document.querySelector("#expedition-result-time");
     this.resultTimeContainer = document.querySelector(".expedition-result__time");
     this.resultContinue = document.querySelector("#expedition-continue");
+    this.resultRestartButton = document.querySelector("#result-restart");
     this.tutorialHint = document.querySelector("#tutorial-hint");
     this.tutorialHintStep = document.querySelector("#tutorial-hint-step");
     this.tutorialHintInstruction = document.querySelector("#tutorial-hint-instruction");
@@ -58,6 +61,8 @@ export class GameUI {
     this.mode = "menu";
     this.pauseHandler = null;
     this.startHandler = null;
+    this.restartHandler = null;
+    this.menuHandler = null;
     this.relayTestHandler = null;
     this.tutorialOpenHandler = null;
     this.relayChronograph = null;
@@ -74,6 +79,12 @@ export class GameUI {
 
     this.pauseButton.addEventListener("click", () => this.pauseHandler?.());
     this.resumeButton.addEventListener("click", () => this.pauseHandler?.());
+    this.pauseRestartButton.addEventListener("click", () =>
+      this.requestRestart(),
+    );
+    this.pauseMenuButton.addEventListener("click", () =>
+      this.requestMainMenu(),
+    );
     this.shell.addEventListener("click", (event) => {
       this.handleChronographClick(event);
       this.handleMenuClick(event);
@@ -113,6 +124,34 @@ export class GameUI {
 
   setStartHandler(handler) {
     this.startHandler = handler;
+  }
+
+  setRestartHandler(handler) {
+    this.restartHandler = handler;
+  }
+
+  setMenuHandler(handler) {
+    this.menuHandler = handler;
+  }
+
+  requestRestart() {
+    const level = this.levelManager?.getLevel(this.gameState.currentLevelId);
+    const confirmed = window.confirm(
+      `Restart ${level?.name || "this level"}? Your current progress will be reset.`,
+    );
+
+    if (confirmed) {
+      this.expeditionResult.hidden = true;
+      this.pauseOverlay.hidden = true;
+      this.restartHandler?.();
+    }
+  }
+
+  requestMainMenu() {
+    this.expeditionResult.hidden = true;
+    this.pauseOverlay.hidden = true;
+    this.setMode("menu");
+    this.menuHandler?.();
   }
 
   setRelayTestHandler(handler) {
@@ -669,10 +708,10 @@ export class GameUI {
         break;
       }
       case "retry-level":
-        this.selectedLevelId = this.gameState.currentLevelId;
-        this.expeditionResult.hidden = true;
-        this.setMode("game");
-        this.startHandler?.(this.selectedLevelId);
+        this.requestRestart();
+        break;
+      case "main-menu":
+        this.requestMainMenu();
         break;
       case "levels":
         this.expeditionResult.hidden = true;
@@ -844,6 +883,8 @@ export class GameUI {
       ? "Expedition paused"
       : gameState.status === "completed"
         ? "Expedition complete"
+        : gameState.status === "victory"
+          ? "Victory"
         : gameState.status === "failed"
           ? "Expedition failed"
           : "Expedition active";
@@ -953,12 +994,17 @@ export class GameUI {
   }
 
   updateExpeditionResult(gameState) {
-    if (gameState.status !== "completed" && gameState.status !== "failed") {
+    if (
+      gameState.status !== "completed" &&
+      gameState.status !== "victory" &&
+      gameState.status !== "failed"
+    ) {
       this.expeditionResult.hidden = true;
       return;
     }
 
-    const isComplete = gameState.status === "completed";
+    const isComplete = gameState.status === "completed" ||
+      gameState.status === "victory";
     const windowExpired = !isComplete &&
       gameState.relayChronograph.isSynchronizationWindowExpired();
     const isTutorial = Boolean(gameState.tutorialGuide);
@@ -966,7 +1012,8 @@ export class GameUI {
     const level = this.levelManager.getLevel(gameState.currentLevelId);
     const nextLevelId = this.levelManager.getNextLevelId(gameState.currentLevelId);
     const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
-    const isVictory = isComplete && level.id === "master-chronograph";
+    const isVictory = gameState.status === "victory" ||
+      (isComplete && level.id === "master-chronograph");
     this.expeditionResult.classList.toggle("is-victory", isVictory);
     this.resultMark.textContent = isVictory ? "✦" : "✳";
     this.resultEyebrow.textContent = isComplete
