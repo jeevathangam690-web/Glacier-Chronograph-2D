@@ -359,6 +359,30 @@ export class MovingSnowHazard {
     const centerX = x + width / 2;
     const centerY = y + height / 2;
     const shimmer = 0.72 + Math.sin(time * 3 + this.progress * TAU) * 0.12;
+    const startX = this.start.x * this.width;
+    const startY = this.start.y * this.height;
+    const endX = this.end.x * this.width;
+    const endY = this.end.y * this.height;
+
+    context.save();
+    context.globalAlpha = 0.38;
+    context.strokeStyle = "rgba(255, 208, 120, 0.7)";
+    context.lineWidth = Math.max(1.2, height * 0.06);
+    context.setLineDash([Math.max(4, height * 0.45), Math.max(4, height * 0.5)]);
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.lineTo(endX, endY);
+    context.stroke();
+    context.setLineDash([]);
+
+    for (const [endpointX, endpointY] of [[startX, startY], [endX, endY]]) {
+      context.beginPath();
+      context.arc(endpointX, endpointY, Math.max(2.5, height * 0.18), 0, TAU);
+      context.fillStyle = "rgba(255, 208, 120, 0.82)";
+      context.fill();
+    }
+
+    context.restore();
 
     context.save();
     context.globalAlpha = shimmer;
@@ -379,6 +403,19 @@ export class MovingSnowHazard {
       context.arc(flakeX, flakeY, Math.max(1.2, height * 0.08), 0, TAU);
       context.fill();
     }
+
+    const warningY = centerY - height * 0.72;
+    const warningRadius = Math.max(5, height * 0.38);
+    context.globalAlpha = 0.96;
+    context.fillStyle = "#ffd078";
+    context.beginPath();
+    context.arc(centerX, warningY, warningRadius, 0, TAU);
+    context.fill();
+    context.fillStyle = "#243b45";
+    context.font = `700 ${Math.max(8, warningRadius * 1.4)}px sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("!", centerX, warningY + 0.5);
 
     context.restore();
   }
@@ -417,6 +454,14 @@ class BlizzardCycle {
     const changed = nextActive !== this.active;
     this.active = nextActive;
     return changed;
+  }
+
+  getSecondsUntilTransition() {
+    const phase = this.elapsed % this.periodSeconds;
+
+    return this.active
+      ? this.periodSeconds - phase
+      : this.calmDurationSeconds - phase;
   }
 }
 
@@ -719,6 +764,7 @@ export class HazardSystem {
       blizzard: {
         active: Boolean(this.blizzard?.active),
         visibilityMultiplier: this.getVisibilityMultiplier(),
+        secondsUntilChange: this.blizzard?.getSecondsUntilTransition() ?? null,
       },
       movingSnow: this.movingSnowHazards.map((hazard) => ({
         id: hazard.id,

@@ -26,6 +26,7 @@
         <div class="topbar__status">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="game-status" aria-live="polite">Expedition active</span>
+          <span id="sync-window-status" class="sync-window-status" aria-live="off" hidden></span>
           <span id="hazard-status" class="hazard-status" aria-live="polite" hidden></span>
         </div>
       </header>
@@ -71,6 +72,14 @@
           <span class="master-beat__count">BEAT <b id="master-beat-count">000</b></span>
         </div>
 
+        <div id="sync-window-meter" class="sync-window-meter" role="progressbar" aria-labelledby="sync-window-label" aria-valuemin="0" aria-valuemax="32" aria-valuenow="32" hidden>
+          <div class="sync-window-meter__readout">
+            <span id="sync-window-label">SYNCHRONIZATION WINDOW</span>
+            <strong id="sync-window-time">32s</strong>
+          </div>
+          <div class="sync-window-meter__track" aria-hidden="true"><span id="sync-window-fill"></span></div>
+        </div>
+
         <div class="timeline-heading">
           <span>PHASE TIMELINE</span>
           <span>ONE BEAT <i></i> 360°</span>
@@ -94,6 +103,7 @@
           <label class="sr-only" for="tolerance-range">Synchronization tolerance in degrees</label>
           <input id="tolerance-range" type="range" min="0" max="45" step="5" value="15">
           <div class="tolerance-control__ends"><span>EXACT</span><span>WIDE WINDOW</span></div>
+          <p id="tolerance-lock-note" class="tolerance-lock-note" hidden>FIXED FOR THIS EXPEDITION</p>
         </div>
 
         <button id="test-synchronization" class="sync-test-button" type="button" data-relay-action="test">

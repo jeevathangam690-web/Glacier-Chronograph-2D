@@ -3,6 +3,7 @@ export class GameUI {
     this.shell = document.querySelector(".game-shell");
     this.status = document.querySelector("#game-status");
     this.hazardStatus = document.querySelector("#hazard-status");
+    this.syncWindowStatus = document.querySelector("#sync-window-status");
     this.clock = document.querySelector("#game-clock");
     this.levelName = document.querySelector(".hud__level-name");
     this.levelFooterName = document.querySelector("#level-footer-name");
@@ -29,6 +30,11 @@ export class GameUI {
     this.chronographOpenButton = document.querySelector("#chronograph-open");
     this.chronographPanel = document.querySelector("#chronograph-panel");
     this.chronographTutorialNote = document.querySelector("#chronograph-tutorial-note");
+    this.syncWindowMeter = document.querySelector("#sync-window-meter");
+    this.syncWindowTime = document.querySelector("#sync-window-time");
+    this.syncWindowFill = document.querySelector("#sync-window-fill");
+    this.toleranceRange = document.querySelector("#tolerance-range");
+    this.toleranceLockNote = document.querySelector("#tolerance-lock-note");
     this.laneSwitcher = document.querySelector("#lane-switcher");
     this.laneTimelineRows = document.querySelector("#lane-timeline-rows");
     this.lanePanels = document.querySelector("#lane-panels");
@@ -61,6 +67,24 @@ export class GameUI {
         this.closeChronographPanel();
       }
     });
+  }
+
+  updateSynchronizationWindowMeter(snapshot) {
+    const total = snapshot.synchronizationWindowSeconds;
+    const isVisible = total !== null && !snapshot.bridgeActivationRequested;
+    this.syncWindowMeter.hidden = !isVisible;
+
+    if (!isVisible) {
+      return;
+    }
+
+    const remaining = Math.max(0, snapshot.synchronizationWindowRemainingSeconds);
+    const displayedSeconds = Math.ceil(remaining);
+    this.syncWindowTime.textContent = `${displayedSeconds}s`;
+    this.syncWindowMeter.setAttribute("aria-valuemax", String(total));
+    this.syncWindowMeter.setAttribute("aria-valuenow", String(displayedSeconds));
+    this.syncWindowMeter.classList.toggle("is-urgent", remaining <= 8);
+    this.syncWindowFill.style.transform = `scaleX(${remaining / total})`;
   }
 
   setPauseHandler(handler) {
@@ -221,12 +245,15 @@ export class GameUI {
       "--beat-intensity",
       intensity.toFixed(3),
     );
-    document.querySelector("#tolerance-range").value = String(snapshot.toleranceDegrees);
+    this.toleranceRange.value = String(snapshot.toleranceDegrees);
+    this.toleranceRange.disabled = !snapshot.toleranceAdjustable;
+    this.toleranceLockNote.hidden = snapshot.toleranceAdjustable;
     document.querySelector("#tolerance-value").textContent = `±${snapshot.toleranceDegrees}°`;
     this.ensureLaneMarkup(snapshot);
 
     this.renderLanes(snapshot);
     this.renderSynchronizationFeedback(snapshot);
+    this.updateSynchronizationWindowMeter(snapshot);
     this.updateChronographTutorialNote();
   }
 
@@ -240,6 +267,10 @@ export class GameUI {
       "split-partial",
       "split-bridges",
       "split-exit",
+      "shattered-intro",
+      "shattered-partial",
+      "shattered-bridges",
+      "shattered-exit",
     ].includes(snapshot?.stage);
     this.chronographTutorialNote.hidden = !showNote;
 
@@ -742,6 +773,7 @@ export class GameUI {
     this.pauseButton.setAttribute("aria-pressed", String(isPaused));
     this.pauseOverlay.hidden = !isPaused;
     this.updateHazardStatus(gameState.getHazardSnapshot());
+    this.updateSynchronizationWindowStatus(gameState);
     this.updateExpeditionResult(gameState);
     this.updateTutorialHint(gameState);
 
@@ -757,6 +789,8 @@ export class GameUI {
     }
 
     const isComplete = gameState.status === "completed";
+    const windowExpired = !isComplete &&
+      gameState.relayChronograph.isSynchronizationWindowExpired();
     const isTutorial = Boolean(gameState.tutorialGuide);
     const usesExit = isTutorial || gameState.exitRequired;
     const level = this.levelManager.getLevel(gameState.currentLevelId);
@@ -764,10 +798,10 @@ export class GameUI {
     const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
     this.resultEyebrow.textContent = isComplete
       ? `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
-      : "CHRONOGRAPH RESET REQUIRED";
+      : windowExpired ? "SYNCHRONIZATION WINDOW CLOSED" : "CHRONOGRAPH RESET REQUIRED";
     this.resultTitle.textContent = isComplete
       ? usesExit ? `${level.name} complete` : "The bridge is active"
-      : "Chronograph destabilized";
+      : windowExpired ? "The sync window closed" : "Chronograph destabilized";
     this.resultMessage.textContent = isComplete
       ? isTutorial
         ? nextLevel
@@ -780,7 +814,9 @@ export class GameUI {
         : nextLevel
           ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
           : "All five expeditions are complete. The master chronograph is synchronized."
-      : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
+      : windowExpired
+        ? `The ${gameState.relayChronograph.synchronizationWindowSeconds}-second window closed before all three relays aligned. Replay to restart the expedition.`
+        : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
     this.resultTime.textContent = gameState.chronograph.getDisplayTime();
     this.resultTimeContainer.hidden = !isComplete;
     this.resultContinue.hidden = !isComplete || !nextLevel;
@@ -832,6 +868,24 @@ export class GameUI {
       return;
     }
 
+    if (
+      Number.isFinite(snapshot.blizzard?.secondsUntilChange) &&
+      snapshot.blizzard.secondsUntilChange <= 5
+    ) {
+      this.hazardStatus.dataset.state = "warning";
+      this.hazardStatus.textContent =
+        `BLIZZARD IN ${Math.max(1, Math.ceil(snapshot.blizzard.secondsUntilChange))}s`;
+      this.hazardStatus.hidden = false;
+      return;
+    }
+
+    if (snapshot.movingSnow?.length > 0) {
+      this.hazardStatus.dataset.state = "warning";
+      this.hazardStatus.textContent = `SNOW DRIFTS · ${snapshot.movingSnow.length} MARKED PATHS`;
+      this.hazardStatus.hidden = false;
+      return;
+    }
+
     if (!snapshot.enabled || snapshot.hazards.length === 0) {
       return;
     }
@@ -845,5 +899,31 @@ export class GameUI {
     this.hazardStatus.textContent = nextHazard.state === "warning"
       ? `SHEAR SOON · ${crossing} ${seconds}s`
       : `SAFE · ${crossing} SHEAR IN ${seconds}s`;
+  }
+
+  updateSynchronizationWindowStatus(gameState) {
+    const snapshot = gameState.relayChronograph.getSnapshot();
+    const isActive = snapshot.synchronizationWindowSeconds !== null &&
+      gameState.status === "running" &&
+      !snapshot.bridgeActivationRequested;
+    const isExpired = snapshot.synchronizationWindowExpired &&
+      gameState.status === "failed";
+    this.syncWindowStatus.hidden = !isActive && !isExpired;
+
+    if (isExpired) {
+      this.syncWindowStatus.textContent = "SYNC WINDOW CLOSED";
+      this.syncWindowStatus.classList.add("is-urgent");
+      return;
+    }
+
+    if (!isActive) {
+      this.syncWindowStatus.classList.remove("is-urgent");
+      return;
+    }
+
+    const remaining = snapshot.synchronizationWindowRemainingSeconds;
+    const displayedSeconds = Math.ceil(remaining);
+    this.syncWindowStatus.textContent = `SYNC WINDOW · ${displayedSeconds}s`;
+    this.syncWindowStatus.classList.toggle("is-urgent", remaining <= 8);
   }
 }

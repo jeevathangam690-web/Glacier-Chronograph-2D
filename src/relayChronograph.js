@@ -52,14 +52,19 @@ export class RelayChronograph {
     this.selectedLaneId = null;
     this.bridgeActivationRequested = false;
     this.bridgeActivationProgress = 0;
+    this.synchronizationWindowSeconds = null;
+    this.synchronizationWindowRemainingSeconds = null;
+    this.synchronizationWindowExpired = false;
     this.configure(configuration);
   }
 
   configure({
     beatPeriodSeconds = 1,
     toleranceDegrees = 15,
+    toleranceAdjustable = true,
     stepDegrees = 15,
     mistakeLimit = null,
+    synchronizationWindowSeconds = null,
     lanes,
     relays,
     requiredLaneIds,
@@ -77,8 +82,19 @@ export class RelayChronograph {
       throw new RangeError("Synchronization tolerance must be between 0 and 180 degrees.");
     }
 
+    if (typeof toleranceAdjustable !== "boolean") {
+      throw new TypeError("Tolerance adjustability must be a boolean.");
+    }
+
     if (mistakeLimit !== null && (!Number.isInteger(mistakeLimit) || mistakeLimit < 1)) {
       throw new RangeError("Mistake limit must be a positive whole number or null.");
+    }
+
+    if (
+      synchronizationWindowSeconds !== null &&
+      (!Number.isFinite(synchronizationWindowSeconds) || synchronizationWindowSeconds <= 0)
+    ) {
+      throw new RangeError("Synchronization window must be a positive number of seconds or null.");
     }
 
     const configuredLanes = lanes || this.createLegacyLanes(relays || DEFAULT_LANES);
@@ -147,7 +163,11 @@ export class RelayChronograph {
     this.beatPeriodSeconds = beatPeriodSeconds;
     this.stepDegrees = stepDegrees;
     this.toleranceDegrees = toleranceDegrees;
+    this.toleranceAdjustable = toleranceAdjustable;
     this.mistakeLimit = mistakeLimit;
+    this.synchronizationWindowSeconds = synchronizationWindowSeconds;
+    this.synchronizationWindowRemainingSeconds = synchronizationWindowSeconds;
+    this.synchronizationWindowExpired = false;
     this.mistakeCount = 0;
     this.elapsedSeconds = 0;
     this.lastResult = null;
@@ -188,6 +208,19 @@ export class RelayChronograph {
     }
 
     this.elapsedSeconds += deltaTime;
+
+    if (
+      this.synchronizationWindowRemainingSeconds !== null &&
+      !this.synchronizationWindowExpired &&
+      !this.bridgeActivationRequested
+    ) {
+      this.synchronizationWindowRemainingSeconds = Math.max(
+        0,
+        this.synchronizationWindowRemainingSeconds - deltaTime,
+      );
+      this.synchronizationWindowExpired =
+        this.synchronizationWindowRemainingSeconds === 0;
+    }
 
     if (this.bridgeActivationRequested) {
       this.bridgeActivationProgress = Math.min(1, this.bridgeActivationProgress + deltaTime / 0.8);
@@ -239,6 +272,10 @@ export class RelayChronograph {
   }
 
   setTolerance(degrees) {
+    if (!this.toleranceAdjustable) {
+      throw new RangeError("Synchronization tolerance is fixed for this expedition.");
+    }
+
     if (!Number.isFinite(degrees) || degrees < 0 || degrees > 180) {
       throw new RangeError("Synchronization tolerance must be between 0 and 180 degrees.");
     }
@@ -313,12 +350,17 @@ export class RelayChronograph {
       beatsPerMinute: 60 / this.beatPeriodSeconds,
       stepDegrees: this.stepDegrees,
       toleranceDegrees: this.toleranceDegrees,
+      toleranceAdjustable: this.toleranceAdjustable,
       mistakeCount: this.mistakeCount,
       mistakeLimit: this.mistakeLimit,
       selectedLaneId: this.selectedLaneId,
       selectedRelayId: selectedLane?.targets[0]?.id || null,
       bridgeActivationProgress: this.bridgeActivationProgress,
+      bridgeActivationRequested: this.bridgeActivationRequested,
       bridgeActive: this.isBridgeActive(),
+      synchronizationWindowSeconds: this.synchronizationWindowSeconds,
+      synchronizationWindowRemainingSeconds: this.synchronizationWindowRemainingSeconds,
+      synchronizationWindowExpired: this.synchronizationWindowExpired,
       lanes,
       relays,
       lastResult: this.getLastResult(),
@@ -364,6 +406,10 @@ export class RelayChronograph {
 
   isBridgeActive() {
     return this.bridgeActivationRequested && this.bridgeActivationProgress >= 1;
+  }
+
+  isSynchronizationWindowExpired() {
+    return this.synchronizationWindowExpired;
   }
 
   invalidateSynchronization() {

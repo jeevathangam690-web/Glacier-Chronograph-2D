@@ -24,6 +24,7 @@ function createLevel({
   description,
   beatPeriodSeconds,
   toleranceDegrees,
+  toleranceAdjustable = true,
   stepDegrees = 15,
   mistakeLimit = null,
   lanes,
@@ -32,6 +33,7 @@ function createLevel({
   hazards,
   tutorial,
   exitRequired = false,
+  synchronizationWindowSeconds = null,
 }) {
   return {
     number,
@@ -41,6 +43,7 @@ function createLevel({
     description,
     beatPeriodSeconds,
     toleranceDegrees,
+    toleranceAdjustable,
     stepDegrees,
     mistakeLimit,
     map,
@@ -48,6 +51,7 @@ function createLevel({
     hazards,
     tutorial: tutorial || null,
     exitRequired,
+    synchronizationWindowSeconds,
     requiredLaneIds: lanes.map((lane) => lane.id),
     lanes,
   };
@@ -130,9 +134,11 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     id: "shattered-corridors",
     name: "Shattered Corridors",
     difficulty: "Medium",
-    description: "Align three staggered signals through drifting snow and recurring whiteouts.",
+    description: "Align three staggered relays inside a limited window while snow drifts and blizzards cross the ridge.",
     beatPeriodSeconds: 0.92,
     toleranceDegrees: 13,
+    toleranceAdjustable: false,
+    synchronizationWindowSeconds: 32,
     map: {
       variant: "shattered-ridge",
       bridgeCount: 3,
@@ -142,7 +148,8 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       upperBridgeX: 0.79,
       upperBridgeY: 0.3,
       fissureWidthFraction: 0.038,
-      bridgeWidthFraction: 0.095,
+      bridgeWidthFraction: 0.16,
+      exit: { x: 0.28, y: 0.88 },
     },
     spotlight: {
       enabled: true,
@@ -162,7 +169,7 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       movingSnow: [
         {
           id: "crosswind-drift",
-          start: { x: 0.12, y: 0.77 },
+          start: { x: 0.36, y: 0.77 },
           end: { x: 0.88, y: 0.77 },
           widthFraction: 0.09,
           heightFraction: 0.035,
@@ -184,14 +191,15 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
         visibilityMultiplier: 0.58,
       },
     },
+    exitRequired: true,
     lanes: [
-      createLane("north", "North relay", -135, "western-crossing", [
+      createLane("north", "North relay", -45, "western-crossing", [
         { suffix: "a", x: 0.27, y: 0.46 },
       ]),
-      createLane("east", "East relay", 75, "eastern-crossing", [
+      createLane("east", "East relay", 30, "eastern-crossing", [
         { suffix: "a", x: 0.74, y: 0.47 },
       ]),
-      createLane("south", "South relay", 150, "upper-crossing", [
+      createLane("south", "South relay", 60, "upper-crossing", [
         { suffix: "a", x: 0.63, y: 0.29 },
       ]),
     ],

@@ -77,6 +77,11 @@ export class GameStateManager {
     this.chronograph.update(deltaTime);
     this.relayChronograph.update(deltaTime);
 
+    if (this.relayChronograph.isSynchronizationWindowExpired()) {
+      this.status = "failed";
+      return;
+    }
+
     const bridgeActiveNow = this.relayChronograph.isBridgeActive();
 
     if (this.tutorialGuide) {
@@ -126,6 +131,10 @@ export class GameStateManager {
       return this.tutorialGuide.getSnapshot();
     }
 
+    if (this.currentLevelId === "shattered-corridors") {
+      return this.getShatteredCorridorsHint();
+    }
+
     if (this.currentLevelId !== "split-icefields") {
       return null;
     }
@@ -168,6 +177,53 @@ export class GameStateManager {
       stage: "split-intro",
       label: "SPLIT ICEFIELDS · OBJECTIVE",
       instruction: "Two independent lanes share one master beat. Switch lanes in the panel, wait for the spotlight to reveal each relay, tune both within ±18°, then test synchronization.",
+    };
+  }
+
+  getShatteredCorridorsHint() {
+    const snapshot = this.relayChronograph.getSnapshot();
+    const remainingSeconds = Math.ceil(
+      snapshot.synchronizationWindowRemainingSeconds || 0,
+    );
+    const label = "SHATTERED CORRIDORS · SYNC WINDOW";
+
+    if (snapshot.bridgeActive) {
+      return {
+        stage: "shattered-exit",
+        label,
+        instruction: "All three relays are aligned. Cross the western bridge to EXIT; the marked snow-drift paths are avoidable.",
+      };
+    }
+
+    if (snapshot.bridgeActivationRequested) {
+      return {
+        stage: "shattered-bridges",
+        label,
+        instruction: "All three relays are aligned. The final bridges are activating; the synchronization window is held.",
+      };
+    }
+
+    const result = snapshot.lastResult;
+
+    if (result?.synchronizedCount > 0) {
+      const alignedLanes = result.lanes
+        .filter((lane) => lane.required && lane.synchronized)
+        .map((lane) => lane.name);
+      const remainingLanes = result.lanes
+        .filter((lane) => lane.required && !lane.synchronized)
+        .map((lane) => lane.name);
+
+      return {
+        stage: "shattered-partial",
+        label,
+        instruction: `${alignedLanes.join(", ")} aligned; ${remainingLanes.join(", ")} still need tuning. Watch the spotlight and drift paths. ${remainingSeconds}s remain in the synchronization window.`,
+      };
+    }
+
+    return {
+      stage: "shattered-intro",
+      label,
+      instruction: `Tune all three independent relays within ±${snapshot.toleranceDegrees}° before the ${remainingSeconds}s window closes. The spotlight and hazard paths follow predictable cycles; watch for the blizzard warning.`,
     };
   }
 
