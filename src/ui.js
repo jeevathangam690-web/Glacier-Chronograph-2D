@@ -942,6 +942,9 @@ export class GameUI {
 
     if (mode !== "game") {
       this.closeChronographPanel(false);
+      if (this.notification) {
+        this.notification.hidden = true;
+      }
     }
 
     for (const element of document.querySelectorAll("[data-game-ui]")) {
