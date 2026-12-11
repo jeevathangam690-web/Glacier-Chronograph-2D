@@ -65,6 +65,7 @@ export class RelayChronograph {
     stepDegrees = 15,
     mistakeLimit = null,
     synchronizationWindowSeconds = null,
+    synchronizationSequence = null,
     lanes,
     relays,
     requiredLaneIds,
@@ -95,6 +96,15 @@ export class RelayChronograph {
       (!Number.isFinite(synchronizationWindowSeconds) || synchronizationWindowSeconds <= 0)
     ) {
       throw new RangeError("Synchronization window must be a positive number of seconds or null.");
+    }
+
+    if (
+      synchronizationSequence !== null &&
+      (!Array.isArray(synchronizationSequence) ||
+        synchronizationSequence.length === 0 ||
+        synchronizationSequence.some((laneId) => typeof laneId !== "string"))
+    ) {
+      throw new TypeError("Synchronization sequence must be a non-empty array of lane ids or null.");
     }
 
     const configuredLanes = lanes || this.createLegacyLanes(relays || DEFAULT_LANES);
@@ -144,6 +154,23 @@ export class RelayChronograph {
 
     const explicitRequiredIds = requiredLaneIds !== undefined || requiredRelayIds !== undefined;
     const requiredIdSet = new Set(requiredIds);
+    const normalizedSequence = synchronizationSequence
+      ? [...synchronizationSequence]
+      : null;
+
+    if (
+      normalizedSequence &&
+      (
+        normalizedSequence.length !== requiredIds.length ||
+        new Set(normalizedSequence).size !== normalizedSequence.length ||
+        normalizedSequence.some((laneId) => !requiredIdSet.has(laneId))
+      )
+    ) {
+      throw new RangeError(
+        "Synchronization sequence must contain every required lane exactly once.",
+      );
+    }
+
     const normalizedLanes = configuredLanes.map((lane, laneIndex) => {
       const laneRequired = explicitRequiredIds
         ? requiredIdSet.has(lane.id)
@@ -168,6 +195,9 @@ export class RelayChronograph {
     this.synchronizationWindowSeconds = synchronizationWindowSeconds;
     this.synchronizationWindowRemainingSeconds = synchronizationWindowSeconds;
     this.synchronizationWindowExpired = false;
+    this.synchronizationSequence = normalizedSequence;
+    this.sequenceProgress = [];
+    this.sequenceViolationLaneId = null;
     this.mistakeCount = 0;
     this.elapsedSeconds = 0;
     this.lastResult = null;
@@ -267,8 +297,11 @@ export class RelayChronograph {
     }
 
     const lane = this.getLane(laneId);
+    const wasSynchronized = lane.getSnapshot(this.toleranceDegrees).synchronized;
     lane.phaseOffsetDegrees = this.normalizeSignedAngle(degrees);
     this.invalidateSynchronization();
+    const isSynchronized = lane.getSnapshot(this.toleranceDegrees).synchronized;
+    this.updateSequenceProgress(laneId, wasSynchronized, isSynchronized);
   }
 
   setTolerance(degrees) {
@@ -302,15 +335,22 @@ export class RelayChronograph {
       (count, lane) => count + lane.targets.filter((target) => target.required).length,
       0,
     );
+    const sequenceSatisfied = this.isSequenceSatisfied();
 
     this.lastResult = {
-      success: synchronizedCount === requiredLanes.length,
+      success: synchronizedCount === requiredLanes.length && sequenceSatisfied,
       synchronizedCount,
       laneCount: requiredLanes.length,
       relayCount: requiredTargetCount,
       toleranceDegrees: this.toleranceDegrees,
       mistakeCount: this.mistakeCount + Number(synchronizedCount !== requiredLanes.length),
       mistakeLimit: this.mistakeLimit,
+      synchronizationSequence: this.synchronizationSequence
+        ? [...this.synchronizationSequence]
+        : null,
+      sequenceProgress: [...this.sequenceProgress],
+      sequenceViolationLaneId: this.sequenceViolationLaneId,
+      sequenceSatisfied,
       lanes,
     };
 
@@ -361,6 +401,12 @@ export class RelayChronograph {
       synchronizationWindowSeconds: this.synchronizationWindowSeconds,
       synchronizationWindowRemainingSeconds: this.synchronizationWindowRemainingSeconds,
       synchronizationWindowExpired: this.synchronizationWindowExpired,
+      synchronizationSequence: this.synchronizationSequence
+        ? [...this.synchronizationSequence]
+        : null,
+      sequenceProgress: [...this.sequenceProgress],
+      sequenceViolationLaneId: this.sequenceViolationLaneId,
+      sequenceSatisfied: this.isSequenceSatisfied(),
       lanes,
       relays,
       lastResult: this.getLastResult(),
@@ -410,6 +456,51 @@ export class RelayChronograph {
 
   isSynchronizationWindowExpired() {
     return this.synchronizationWindowExpired;
+  }
+
+  isSequenceSatisfied() {
+    return this.synchronizationSequence === null ||
+      (
+        this.sequenceProgress.length === this.synchronizationSequence.length &&
+        this.sequenceViolationLaneId === null
+      );
+  }
+
+  updateSequenceProgress(laneId, wasSynchronized, isSynchronized) {
+    if (!this.synchronizationSequence) {
+      return;
+    }
+
+    if (wasSynchronized && !isSynchronized) {
+      const progressIndex = this.sequenceProgress.indexOf(laneId);
+
+      if (progressIndex >= 0) {
+        this.sequenceProgress.splice(progressIndex);
+      }
+
+      if (this.sequenceViolationLaneId === laneId) {
+        this.sequenceViolationLaneId = null;
+      }
+
+      return;
+    }
+
+    if (
+      wasSynchronized ||
+      !isSynchronized ||
+      this.sequenceProgress.includes(laneId) ||
+      this.sequenceViolationLaneId !== null
+    ) {
+      return;
+    }
+
+    const expectedLaneId = this.synchronizationSequence[this.sequenceProgress.length];
+
+    if (laneId === expectedLaneId) {
+      this.sequenceProgress.push(laneId);
+    } else {
+      this.sequenceViolationLaneId = laneId;
+    }
   }
 
   invalidateSynchronization() {

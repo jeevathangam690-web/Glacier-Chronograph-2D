@@ -271,6 +271,11 @@ export class GameUI {
       "shattered-partial",
       "shattered-bridges",
       "shattered-exit",
+      "divide-intro",
+      "divide-partial",
+      "divide-sequence",
+      "divide-activating",
+      "divide-active",
     ].includes(snapshot?.stage);
     this.chronographTutorialNote.hidden = !showNote;
 
@@ -522,6 +527,27 @@ export class GameUI {
       feedback.textContent = snapshot.bridgeActive
         ? `All ${result.laneCount} required lanes are aligned. Crevasse bridges are active.`
         : `All ${result.laneCount} required lanes are aligned. Crevasse bridges are activating.`;
+      return;
+    }
+
+    if (!result.sequenceSatisfied) {
+      feedback.classList.add("is-failure");
+      const sequenceNames = result.synchronizationSequence
+        ?.map((laneId) => result.lanes.find((lane) => lane.id === laneId)?.name)
+        .filter(Boolean) || [];
+      const violationName = result.lanes.find(
+        (lane) => lane.id === result.sequenceViolationLaneId,
+      )?.name;
+      const expectedLaneId = result.synchronizationSequence?.[
+        result.sequenceProgress.length
+      ];
+      const expectedName = result.lanes.find(
+        (lane) => lane.id === expectedLaneId,
+      )?.name;
+
+      feedback.textContent = violationName
+        ? `${violationName} aligned out of order. Expected ${expectedName}. Take that relay out of phase, then restart the sequence: ${sequenceNames.join(" → ")}.`
+        : `The relay sequence is incomplete. Next required lane: ${expectedName}. Sequence: ${sequenceNames.join(" → ")}.`;
       return;
     }
 
@@ -815,7 +841,7 @@ export class GameUI {
           ? `${nextLevel.name} is unlocked. Continue the expedition or replay this level.`
           : "All five expeditions are complete. The master chronograph is synchronized."
       : windowExpired
-        ? `The ${gameState.relayChronograph.synchronizationWindowSeconds}-second window closed before all three relays aligned. Replay to restart the expedition.`
+        ? `The ${gameState.relayChronograph.synchronizationWindowSeconds}-second window closed before all required relays aligned. Replay to restart the expedition.`
         : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
     this.resultTime.textContent = gameState.chronograph.getDisplayTime();
     this.resultTimeContainer.hidden = !isComplete;

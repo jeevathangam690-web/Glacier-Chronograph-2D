@@ -135,6 +135,10 @@ export class GameStateManager {
       return this.getShatteredCorridorsHint();
     }
 
+    if (this.currentLevelId === "frozen-divide") {
+      return this.getFrozenDivideHint();
+    }
+
     if (this.currentLevelId !== "split-icefields") {
       return null;
     }
@@ -224,6 +228,72 @@ export class GameStateManager {
       stage: "shattered-intro",
       label,
       instruction: `Tune all three independent relays within ±${snapshot.toleranceDegrees}° before the ${remainingSeconds}s window closes. The spotlight and hazard paths follow predictable cycles; watch for the blizzard warning.`,
+    };
+  }
+
+  getFrozenDivideHint() {
+    const snapshot = this.relayChronograph.getSnapshot();
+    const remainingSeconds = Math.ceil(
+      snapshot.synchronizationWindowRemainingSeconds || 0,
+    );
+    const laneNames = new Map(snapshot.lanes.map((lane) => [lane.id, lane.name]));
+    const sequenceNames = snapshot.synchronizationSequence
+      ?.map((laneId) => laneNames.get(laneId))
+      .filter(Boolean) || [];
+    const sequenceLabel = sequenceNames.join(" → ");
+    const label = "THE FROZEN DIVIDE · MASTER SEQUENCE";
+
+    if (snapshot.bridgeActive) {
+      return {
+        stage: "divide-active",
+        label,
+        instruction: "All four relays are synchronized in the planned sequence. The final bridge is active.",
+      };
+    }
+
+    if (snapshot.bridgeActivationRequested) {
+      return {
+        stage: "divide-activating",
+        label,
+        instruction: "The four-relay sequence is valid. The final bridge is activating; keep clear of the cornice zones.",
+      };
+    }
+
+    const result = snapshot.lastResult;
+
+    if (result?.sequenceViolationLaneId) {
+      const violationName = laneNames.get(result.sequenceViolationLaneId);
+      const expectedLaneId = snapshot.synchronizationSequence[
+        result.sequenceProgress.length
+      ];
+      const expectedName = laneNames.get(expectedLaneId);
+
+      return {
+        stage: "divide-sequence",
+        label,
+        instruction: `${violationName} aligned out of order. Expected ${expectedName}. Take that relay out of phase, then restart the sequence: ${sequenceLabel}.`,
+      };
+    }
+
+    if (result?.synchronizedCount > 0) {
+      const alignedLanes = result.lanes
+        .filter((lane) => lane.required && lane.synchronized)
+        .map((lane) => lane.name);
+      const remainingLanes = result.lanes
+        .filter((lane) => lane.required && !lane.synchronized)
+        .map((lane) => lane.name);
+
+      return {
+        stage: "divide-partial",
+        label,
+        instruction: `${alignedLanes.join(", ")} aligned; ${remainingLanes.join(", ")} remain. Follow ${sequenceLabel} and keep the four relays within ±${snapshot.toleranceDegrees}°. ${remainingSeconds}s remain.`,
+      };
+    }
+
+    return {
+      stage: "divide-intro",
+      label,
+      instruction: `Plan the relay order: ${sequenceLabel}. The spotlight reveals the lanes in that order. Align each relay within ±${snapshot.toleranceDegrees}°, then test before the ${remainingSeconds}s window closes. Four failed tests will restart the sequence.`,
     };
   }
 

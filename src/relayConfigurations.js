@@ -34,6 +34,7 @@ function createLevel({
   tutorial,
   exitRequired = false,
   synchronizationWindowSeconds = null,
+  synchronizationSequence = null,
 }) {
   return {
     number,
@@ -52,6 +53,7 @@ function createLevel({
     tutorial: tutorial || null,
     exitRequired,
     synchronizationWindowSeconds,
+    synchronizationSequence,
     requiredLaneIds: lanes.map((lane) => lane.id),
     lanes,
   };
@@ -209,10 +211,13 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     id: "frozen-divide",
     name: "The Frozen Divide",
     difficulty: "Hard",
-    description: "Sequence eight relay contacts against a narrow beam, moving drifts, and shearing cornices.",
+    description: "Sequence four relay contacts against a narrow beam, moving drifts, and shearing cornices.",
     beatPeriodSeconds: 0.76,
     toleranceDegrees: 10,
+    toleranceAdjustable: false,
     mistakeLimit: 4,
+    synchronizationWindowSeconds: 45,
+    synchronizationSequence: ["north", "south", "east", "west"],
     map: {
       variant: "divide-cliffs",
       bridgeCount: 3,
@@ -261,19 +266,15 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     lanes: [
       createLane("north", "North assembly", -150, "western-crossing", [
         { suffix: "a", x: 0.22, y: 0.43 },
-        { suffix: "b", x: 0.25, y: 0.47 },
-      ]),
-      createLane("east", "East assembly", 120, "eastern-crossing", [
-        { suffix: "a", x: 0.73, y: 0.43 },
-        { suffix: "b", x: 0.76, y: 0.47 },
       ]),
       createLane("south", "South assembly", 165, "upper-crossing", [
         { suffix: "a", x: 0.6, y: 0.25 },
-        { suffix: "b", x: 0.64, y: 0.29 },
+      ]),
+      createLane("east", "East assembly", 120, "eastern-crossing", [
+        { suffix: "a", x: 0.73, y: 0.43 },
       ]),
       createLane("west", "West assembly", -75, "western-crossing", [
         { suffix: "a", x: 0.29, y: 0.76 },
-        { suffix: "b", x: 0.33, y: 0.8 },
       ]),
     ],
   }),
