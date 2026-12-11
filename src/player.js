@@ -64,9 +64,6 @@ export class Player {
 
     if (this.isWalking) {
       this.walkTime = (this.walkTime + deltaTime) % (Math.PI * 2);
-    } else if (this.target && !hasKeyboardInput && distanceMoved === 0) {
-      controls.clearPointerTarget();
-      this.target = null;
     }
 
     this.idleTime = (this.idleTime + deltaTime) % (Math.PI * 2);

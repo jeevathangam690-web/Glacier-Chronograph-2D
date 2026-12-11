@@ -72,7 +72,7 @@ export class AudioManager {
   }
 
   handleCue(event) {
-    this.playCue(event.detail?.cue, event.detail || {});
+    this.playCue(event.detail?.cue);
   }
 
   loadPreferences() {
@@ -326,7 +326,7 @@ export class AudioManager {
     return source;
   }
 
-  playCue(cue, details = {}) {
+  playCue(cue) {
     if (!cue || !this.context || this.preferences.muted) {
       return;
     }

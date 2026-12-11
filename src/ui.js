@@ -46,7 +46,6 @@ export class GameUI {
     this.resultTime = document.querySelector("#expedition-result-time");
     this.resultTimeContainer = document.querySelector(".expedition-result__time");
     this.resultContinue = document.querySelector("#expedition-continue");
-    this.resultRestartButton = document.querySelector("#result-restart");
     this.tutorialHint = document.querySelector("#tutorial-hint");
     this.tutorialHintStep = document.querySelector("#tutorial-hint-step");
     this.tutorialHintInstruction = document.querySelector("#tutorial-hint-instruction");
@@ -839,62 +838,62 @@ export class GameUI {
     }
   }
 
-    renderStatistics(levels) {
-      this.statisticsList.replaceChildren();
+  renderStatistics(levels) {
+  this.statisticsList.replaceChildren();
 
-      for (const level of levels) {
-        const row = document.createElement("div");
-        row.className = "statistics-row";
-        row.dataset.completed = String(level.completed);
-        const rank = document.createElement("span");
-        rank.className = "statistics-row__rank";
-        rank.textContent = String(level.number).padStart(2, "0");
-        const name = document.createElement("div");
-        name.className = "statistics-row__name";
-        const title = document.createElement("strong");
-        title.textContent = level.name;
-        const status = document.createElement("span");
-        status.textContent = level.completed
-          ? `${this.formatTime(level.stats.completionTimeSeconds)} · ${level.stats.mistakes} mistakes`
-          : level.unlocked ? "UNLOCKED · NO RECORD" : "LOCKED";
-        name.append(title, status);
-        const score = document.createElement("strong");
-        score.className = "statistics-row__score";
-        score.textContent = level.completed
-          ? level.stats.score.toLocaleString()
-          : "—";
-        const stars = document.createElement("span");
-        stars.className = "statistics-row__stars";
-        stars.textContent = level.completed
-          ? `${"★".repeat(level.stats.stars)}${"☆".repeat(3 - level.stats.stars)}`
-          : "☆☆☆";
-        row.append(rank, name, score, stars);
-        this.statisticsList.append(row);
-      }
+  for (const level of levels) {
+  const row = document.createElement("div");
+  row.className = "statistics-row";
+  row.dataset.completed = String(level.completed);
+  const rank = document.createElement("span");
+  rank.className = "statistics-row__rank";
+  rank.textContent = String(level.number).padStart(2, "0");
+  const name = document.createElement("div");
+  name.className = "statistics-row__name";
+  const title = document.createElement("strong");
+  title.textContent = level.name;
+  const status = document.createElement("span");
+  status.textContent = level.completed
+    ? `${this.formatTime(level.stats.completionTimeSeconds)} · ${level.stats.mistakes} mistakes`
+    : level.unlocked ? "UNLOCKED · NO RECORD" : "LOCKED";
+  name.append(title, status);
+  const score = document.createElement("strong");
+  score.className = "statistics-row__score";
+  score.textContent = level.completed
+    ? level.stats.score.toLocaleString()
+    : "—";
+  const stars = document.createElement("span");
+  stars.className = "statistics-row__stars";
+  stars.textContent = level.completed
+    ? `${"★".repeat(level.stats.stars)}${"☆".repeat(3 - level.stats.stars)}`
+    : "☆☆☆";
+  row.append(rank, name, score, stars);
+  this.statisticsList.append(row);
+  }
+  }
+
+  formatTime(seconds) {
+  if (!Number.isFinite(seconds)) {
+  return "--:--";
+  }
+
+  const totalSeconds = Math.floor(seconds);
+  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+  const remainder = (totalSeconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${remainder}`;
+  }
+
+  requestProgressReset() {
+  const confirmed = window.confirm(
+  "Reset all expedition progress, unlocked levels, scores and stars?",
+  );
+
+  if (confirmed) {
+  this.levelManager.resetProgress();
+  this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
+  this.renderLevelSelection();
     }
-
-    formatTime(seconds) {
-      if (!Number.isFinite(seconds)) {
-        return "--:--";
-      }
-
-      const totalSeconds = Math.floor(seconds);
-      const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
-      const remainder = (totalSeconds % 60).toString().padStart(2, "0");
-      return `${minutes}:${remainder}`;
-    }
-
-    requestProgressReset() {
-      const confirmed = window.confirm(
-        "Reset all expedition progress, unlocked levels, scores and stars?",
-      );
-
-      if (confirmed) {
-        this.levelManager.resetProgress();
-        this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
-        this.renderLevelSelection();
-      }
-    }
+  }
 
   openPanel(name, trigger) {
     this.lastPanelTrigger = trigger;
@@ -984,92 +983,92 @@ export class GameUI {
   }
 
   updateHud(snapshot) {
-      this.levelNumber.textContent =
-        `LEVEL ${String(snapshot.levelNumber).padStart(2, "0")}`;
-      this.levelName.textContent = snapshot.levelName;
-      this.beatPhase.textContent =
-        `${Math.floor(snapshot.beatPhaseDegrees).toString().padStart(3, "0")}°`;
-      this.beatBpm.textContent =
-        `${Math.round(snapshot.beatsPerMinute)} BPM`;
-      this.relayProgress.textContent =
-        `${snapshot.alignedRelayCount}/${snapshot.requiredRelayCount}`;
-      this.renderHudRelayStatus(snapshot.relays);
-      this.attempts.textContent = snapshot.mistakeLimit === null
-        ? "∞"
-        : String(Math.max(0, snapshot.mistakeLimit - snapshot.mistakeCount));
-      this.playerPosition.textContent =
-        `${snapshot.playerPosition.x}% · ${snapshot.playerPosition.y}%`;
+    this.levelNumber.textContent =
+      `LEVEL ${String(snapshot.levelNumber).padStart(2, "0")}`;
+    this.levelName.textContent = snapshot.levelName;
+    this.beatPhase.textContent =
+      `${Math.floor(snapshot.beatPhaseDegrees).toString().padStart(3, "0")}°`;
+    this.beatBpm.textContent =
+      `${Math.round(snapshot.beatsPerMinute)} BPM`;
+    this.relayProgress.textContent =
+      `${snapshot.alignedRelayCount}/${snapshot.requiredRelayCount}`;
+    this.renderHudRelayStatus(snapshot.relays);
+    this.attempts.textContent = snapshot.mistakeLimit === null
+      ? "∞"
+      : String(Math.max(0, snapshot.mistakeLimit - snapshot.mistakeCount));
+    this.playerPosition.textContent =
+      `${snapshot.playerPosition.x}% · ${snapshot.playerPosition.y}%`;
 
-      this.objectiveLabel.textContent = snapshot.objective.label;
-      this.objectiveTitle.textContent = snapshot.objective.title;
-      this.objectiveText.textContent = snapshot.objective.text;
-      const progress = Math.max(0, Math.min(1, snapshot.objective.progress));
-      this.objectiveFill.style.transform = `scaleX(${progress})`;
-      this.objectiveProgress.textContent = snapshot.objective.progressText;
-      this.updateHudNotification(snapshot.notification);
+    this.objectiveLabel.textContent = snapshot.objective.label;
+    this.objectiveTitle.textContent = snapshot.objective.title;
+    this.objectiveText.textContent = snapshot.objective.text;
+    const progress = Math.max(0, Math.min(1, snapshot.objective.progress));
+    this.objectiveFill.style.transform = `scaleX(${progress})`;
+    this.objectiveProgress.textContent = snapshot.objective.progressText;
+    this.updateHudNotification(snapshot.notification);
   }
 
   renderHudRelayStatus(relays) {
-      const signature = relays.map((relay) =>
-        `${relay.id}:${relay.name}`,
-      ).join("|");
+    const signature = relays.map((relay) =>
+      `${relay.id}:${relay.name}`,
+    ).join("|");
 
-      if (signature !== this.hudRelayMarkupSignature) {
-        this.hudRelayMarkupSignature = signature;
-        this.hudRelayElements.clear();
-        this.relayStatus.replaceChildren();
-
-        for (const relay of relays) {
-          const row = document.createElement("div");
-          row.className = "hud__relay";
-          const name = document.createElement("span");
-          name.className = "hud__relay-name";
-          name.textContent = relay.name;
-          const phase = document.createElement("b");
-          phase.className = "hud__relay-phase";
-          const status = document.createElement("span");
-          status.className = "hud__relay-state";
-          row.append(name, phase, status);
-          this.relayStatus.append(row);
-          this.hudRelayElements.set(relay.id, { row, phase, status });
-        }
-      }
+    if (signature !== this.hudRelayMarkupSignature) {
+      this.hudRelayMarkupSignature = signature;
+      this.hudRelayElements.clear();
+      this.relayStatus.replaceChildren();
 
       for (const relay of relays) {
-        const elements = this.hudRelayElements.get(relay.id);
-        const signedPhase = relay.phaseOffsetDegrees > 0
-          ? `+${relay.phaseOffsetDegrees}`
-          : relay.phaseOffsetDegrees < 0
-            ? `−${Math.abs(relay.phaseOffsetDegrees)}`
-            : "0";
-        elements.phase.textContent = `${signedPhase}°`;
-        elements.status.textContent = relay.synchronized
-          ? `ALIGNED · ${relay.illuminated ? "LIGHT" : "SHADOW"}`
-          : `OUT · ${relay.illuminated ? "LIGHT" : "SHADOW"}`;
-        elements.row.classList.toggle("is-synchronized", relay.synchronized);
-        elements.row.classList.toggle("is-illuminated", relay.illuminated);
+        const row = document.createElement("div");
+        row.className = "hud__relay";
+        const name = document.createElement("span");
+        name.className = "hud__relay-name";
+        name.textContent = relay.name;
+        const phase = document.createElement("b");
+        phase.className = "hud__relay-phase";
+        const status = document.createElement("span");
+        status.className = "hud__relay-state";
+        row.append(name, phase, status);
+        this.relayStatus.append(row);
+        this.hudRelayElements.set(relay.id, { row, phase, status });
       }
+    }
+
+    for (const relay of relays) {
+      const elements = this.hudRelayElements.get(relay.id);
+      const signedPhase = relay.phaseOffsetDegrees > 0
+        ? `+${relay.phaseOffsetDegrees}`
+        : relay.phaseOffsetDegrees < 0
+          ? `−${Math.abs(relay.phaseOffsetDegrees)}`
+          : "0";
+      elements.phase.textContent = `${signedPhase}°`;
+      elements.status.textContent = relay.synchronized
+        ? `ALIGNED · ${relay.illuminated ? "LIGHT" : "SHADOW"}`
+        : `OUT · ${relay.illuminated ? "LIGHT" : "SHADOW"}`;
+      elements.row.classList.toggle("is-synchronized", relay.synchronized);
+      elements.row.classList.toggle("is-illuminated", relay.illuminated);
+    }
   }
 
   updateHudNotification(notification) {
-      const signature = notification
-        ? `${notification.kind}:${notification.title}:${notification.message}`
-        : "";
+    const signature = notification
+      ? `${notification.kind}:${notification.title}:${notification.message}`
+      : "";
 
-      if (signature === this.lastHudNotificationSignature) {
-        return;
-      }
+    if (signature === this.lastHudNotificationSignature) {
+      return;
+    }
 
-      this.lastHudNotificationSignature = signature;
-      this.notification.hidden = !notification;
+    this.lastHudNotificationSignature = signature;
+    this.notification.hidden = !notification;
 
-      if (!notification) {
-        return;
-      }
+    if (!notification) {
+      return;
+    }
 
-      this.notification.dataset.kind = notification.kind;
-      this.notificationTitle.textContent = notification.title;
-      this.notificationMessage.textContent = notification.message;
+    this.notification.dataset.kind = notification.kind;
+    this.notificationTitle.textContent = notification.title;
+    this.notificationMessage.textContent = notification.message;
   }
 
   updateExpeditionResult(gameState) {

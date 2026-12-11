@@ -15,6 +15,11 @@ export class GlacierLevel {
   constructor() {
     this.mapLayout = null;
     this.mapConfiguration = { ...DEFAULT_MAP_CONFIGURATION };
+    this.staticCanvas = typeof document === "undefined"
+      ? null
+      : document.createElement("canvas");
+    this.staticContext = this.staticCanvas?.getContext("2d") || null;
+    this.staticSignature = "";
   }
 
   configure(configuration = {}) {
@@ -55,6 +60,7 @@ export class GlacierLevel {
 
     this.mapConfiguration = nextConfiguration;
     this.mapLayout = null;
+    this.staticSignature = "";
   }
 
   getBounds(width, height) {
@@ -263,25 +269,61 @@ export class GlacierLevel {
     }));
   }
 
-  draw(context, width, height, relayState = null) {
+  draw(context, width, height, relayState = null, dpr = 1) {
     const layout = this.getMapLayout(width, height);
 
+    this.ensureStaticScene(width, height, layout, dpr);
+
+    if (this.staticContext) {
+      context.drawImage(this.staticCanvas, 0, 0, width, height);
+    } else {
+      this.drawStaticScene(context, width, height, layout);
+    }
+
+    this.drawBridges(context, layout, relayState?.bridgeActivationProgress || 0);
+    if (relayState) {
+      this.drawRelayConnections(context, layout, relayState);
+    }
+    this.drawExit(context, layout, relayState?.bridgeActive || false);
+    if (relayState) {
+      this.drawRelayNodes(context, layout, relayState);
+    }
+  }
+
+  ensureStaticScene(width, height, layout, dpr) {
+    if (!this.staticContext) {
+      return;
+    }
+
+    const signature = [
+      width,
+      height,
+      dpr,
+      JSON.stringify(this.mapConfiguration),
+    ].join(":");
+
+    if (signature === this.staticSignature) {
+      return;
+    }
+
+    const pixelWidth = Math.ceil(width * dpr);
+    const pixelHeight = Math.ceil(height * dpr);
+    this.staticCanvas.width = pixelWidth;
+    this.staticCanvas.height = pixelHeight;
+    this.staticContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.staticContext.clearRect(0, 0, width, height);
+    this.drawStaticScene(this.staticContext, width, height, layout);
+    this.staticSignature = signature;
+  }
+
+  drawStaticScene(context, width, height, layout) {
     this.drawGlacialVoid(context, width, height, layout);
     this.drawIcefield(context, layout);
     this.drawSnowDrifts(context, layout);
     this.drawContours(context, layout);
     this.drawCrevasses(context, layout);
-    this.drawBridges(context, layout, relayState?.bridgeActivationProgress || 0);
-    if (relayState) {
-      this.drawRelayConnections(context, layout, relayState);
-    }
     this.drawRockFormations(context, layout);
     this.drawCrystals(context, layout);
-    this.drawExit(context, layout, relayState?.bridgeActive || false);
-    if (relayState) {
-      this.drawRelayNodes(context, layout, relayState);
-    }
-
     this.drawMapBoundary(context, layout);
   }
 

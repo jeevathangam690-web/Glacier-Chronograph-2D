@@ -52,19 +52,10 @@ export class GameEngine {
     this.frameId = window.requestAnimationFrame(this.frame);
   }
 
-  stop() {
-    if (this.frameId !== null) {
-      window.cancelAnimationFrame(this.frameId);
-      this.frameId = null;
-    }
-
-    this.previousTime = 0;
-  }
-
   render() {
     this.context.clearRect(0, 0, this.width, this.height);
     const relayState = this.gameState.getRelaySnapshot();
-    this.level.draw(this.context, this.width, this.height, relayState);
+    this.level.draw(this.context, this.width, this.height, relayState, this.dpr);
     this.gameState.hazards?.draw(this.context, this.gameState.hazardEnabled);
     if (this.gameState.spotlightEnabled) {
       this.gameState.spotlight?.draw(this.context, this.width, this.height);

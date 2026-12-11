@@ -25,7 +25,7 @@ const chronograph = new Chronograph();
 const relayChronograph = new RelayChronograph(RELAY_LEVEL_CONFIGURATIONS[0]);
 const spotlight = new Spotlight(RELAY_LEVEL_CONFIGURATIONS[0].spotlight);
 const levelManager = new LevelManager(RELAY_LEVEL_CONFIGURATIONS);
-const audioManager = new AudioManager();
+new AudioManager();
 const emitSound = (cue, details = {}) => {
   window.dispatchEvent(new CustomEvent("glacier:sound", {
     detail: { cue, ...details },
