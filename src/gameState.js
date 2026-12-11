@@ -477,6 +477,138 @@ export class GameStateManager {
     return snapshot;
   }
 
+  getHudSnapshot() {
+    const level = this.levelManager?.getLevel(this.currentLevelId);
+    const relaySnapshot = this.getRelaySnapshot();
+    const objectiveSnapshot = this.getTutorialSnapshot();
+    const requiredLanes = relaySnapshot.lanes.filter((lane) => lane.required);
+    const alignedLanes = requiredLanes.filter((lane) => lane.synchronized);
+    const masterSequenceActive = relaySnapshot.masterSequenceActive;
+    const masterSequenceTotal = relaySnapshot.masterSequence?.length || 0;
+    const masterSequenceProgress = relaySnapshot.masterSequenceProgress.length;
+    const objectiveProgress = masterSequenceActive
+      ? masterSequenceTotal > 0
+        ? masterSequenceProgress / masterSequenceTotal
+        : 0
+      : relaySnapshot.bridgeActive
+        ? 1
+        : requiredLanes.length > 0
+          ? alignedLanes.length / requiredLanes.length
+          : 0;
+    const playerBounds = this.level.getBounds(this.width, this.height);
+    const fieldWidth = playerBounds.right - playerBounds.left;
+    const fieldHeight = playerBounds.bottom - playerBounds.top;
+    const playerX = fieldWidth > 0
+      ? Math.round((this.player.x - playerBounds.left) / fieldWidth * 100)
+      : 0;
+    const playerY = fieldHeight > 0
+      ? Math.round((this.player.y - playerBounds.top) / fieldHeight * 100)
+      : 0;
+
+    return {
+      levelNumber: level?.number || 1,
+      levelName: level?.name || this.levelName,
+      beatPhaseDegrees: relaySnapshot.beatPhaseDegrees,
+      beatCount: relaySnapshot.beatCount,
+      beatsPerMinute: relaySnapshot.beatsPerMinute,
+      timer: this.chronograph.getDisplayTime(),
+      mistakeCount: relaySnapshot.mistakeCount,
+      mistakeLimit: relaySnapshot.mistakeLimit,
+      playerPosition: {
+        x: Math.max(0, Math.min(100, playerX)),
+        y: Math.max(0, Math.min(100, playerY)),
+      },
+      relays: relaySnapshot.relays.map((relay) => ({
+        id: relay.id,
+        name: relay.name,
+        phaseOffsetDegrees: relay.phaseOffsetDegrees,
+        synchronized: relay.synchronized,
+        illuminated: relay.illuminated,
+      })),
+      alignedRelayCount: alignedLanes.length,
+      requiredRelayCount: requiredLanes.length,
+      objective: {
+        label: masterSequenceActive
+          ? "MASTER SEQUENCE"
+          : relaySnapshot.bridgeActive
+            ? "SUMMIT OBJECTIVE"
+            : "RELAY OBJECTIVE",
+        title: objectiveSnapshot?.label || level?.name || "Current objective",
+        text: objectiveSnapshot?.instruction ||
+          (relaySnapshot.bridgeActive
+            ? "Cross the activated bridge and reach the summit."
+            : "Align every required relay with the master beat."),
+        progress: objectiveProgress,
+        progressText: masterSequenceActive
+          ? `${masterSequenceProgress}/${masterSequenceTotal}`
+          : relaySnapshot.bridgeActive
+            ? "READY"
+            : `${alignedLanes.length}/${requiredLanes.length}`,
+      },
+      notification: this.getRelayNotification(relaySnapshot.lastResult),
+    };
+  }
+
+  getRelayNotification(result) {
+    if (!result) {
+      return null;
+    }
+
+    if (result.success) {
+      if (result.phase === "relay-activation" && result.masterSequenceActive) {
+        return {
+          kind: "success",
+          title: "RELAYS ACTIVATED",
+          message: "All relays are aligned. Master sequence ready.",
+        };
+      }
+
+      if (result.masterSequenceSatisfied) {
+        return {
+          kind: "success",
+          title: "MASTER SEQUENCE COMPLETE",
+          message: "The final bridge is activating.",
+        };
+      }
+
+      return {
+        kind: "success",
+        title: "RELAYS SYNCHRONIZED",
+        message: "The bridge sequence is ready.",
+      };
+    }
+
+    if (result.phase === "master-sequence") {
+      return {
+        kind: "failure",
+        title: "MASTER SEQUENCE ERROR",
+        message: "Set the next relay to its required master phase.",
+      };
+    }
+
+    if (!result.sequenceSatisfied) {
+      if (result.sequenceViolationLaneId) {
+        return {
+          kind: "failure",
+          title: "SEQUENCE ORDER ERROR",
+          message: "A relay was aligned out of order.",
+        };
+      }
+
+      return {
+        kind: "failure",
+        title: "SEQUENCE INCOMPLETE",
+        message: "Align the next relay in the planned sequence.",
+      };
+    }
+
+    return {
+      kind: "failure",
+      title: "ALIGNMENT FAILED",
+      message: `${result.synchronizedCount}/${result.laneCount} relays are aligned.`,
+    };
+  }
+
   canAdjustLane(laneId) {
     return this.getRelaySnapshot().lanes
       .some((lane) => lane.id === laneId && lane.illuminated);

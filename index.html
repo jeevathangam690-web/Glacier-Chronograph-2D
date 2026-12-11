@@ -36,8 +36,30 @@
         <div id="game-clock" class="hud__clock">00:00</div>
         <div class="hud__divider"></div>
         <div class="hud__level">
-          <span class="hud__level-label">SECTOR</span>
+          <span id="hud-level-number" class="hud__level-label">LEVEL 01</span>
           <span class="hud__level-name">Frozen Beginnings</span>
+        </div>
+        <div class="hud__beat">
+          <div>
+            <span class="hud__beat-label">MASTER BEAT</span>
+            <strong id="hud-beat-phase">000°</strong>
+          </div>
+          <span id="hud-beat-bpm" class="hud__beat-bpm">60 BPM</span>
+        </div>
+        <div class="hud__relay-heading">
+          <span>RELAY STATUS</span>
+          <span id="hud-relay-progress">0/0</span>
+        </div>
+        <div id="hud-relay-status" class="hud__relay-status" aria-label="Relay synchronization status"></div>
+        <div class="hud__meta">
+          <div>
+            <span>ATTEMPTS</span>
+            <strong id="hud-attempts">∞</strong>
+          </div>
+          <div>
+            <span>PLAYER</span>
+            <strong id="hud-player-position">50% · 50%</strong>
+          </div>
         </div>
         <button id="chronograph-open" class="chronograph-open" type="button" data-relay-action="open" aria-controls="chronograph-panel" aria-expanded="false">
           <span class="chronograph-open__icon" aria-hidden="true">◉</span>
@@ -49,6 +71,21 @@
           <span id="pause-label">Pause</span>
         </button>
       </section>
+
+      <aside id="hud-objective" class="objective-panel" aria-label="Current objective" data-game-ui hidden>
+        <span id="hud-objective-label" class="objective-panel__label">CURRENT OBJECTIVE</span>
+        <strong id="hud-objective-title">Synchronize the relay</strong>
+        <p id="hud-objective-text">Align the relay with the master beat.</p>
+        <div class="objective-panel__progress">
+          <div class="objective-panel__track" aria-hidden="true"><span id="hud-objective-fill"></span></div>
+          <span id="hud-objective-progress">0%</span>
+        </div>
+      </aside>
+
+      <div id="hud-notification" class="hud-notification" role="status" aria-live="polite" hidden>
+        <span id="hud-notification-title">RELAY STATUS</span>
+        <strong id="hud-notification-message">Synchronization updated</strong>
+      </div>
 
       <section id="chronograph-panel" class="chronograph-panel" aria-labelledby="chronograph-title" hidden>
         <header class="chronograph-panel__header">

@@ -5,7 +5,23 @@ export class GameUI {
     this.hazardStatus = document.querySelector("#hazard-status");
     this.syncWindowStatus = document.querySelector("#sync-window-status");
     this.clock = document.querySelector("#game-clock");
+    this.levelNumber = document.querySelector("#hud-level-number");
     this.levelName = document.querySelector(".hud__level-name");
+    this.beatPhase = document.querySelector("#hud-beat-phase");
+    this.beatBpm = document.querySelector("#hud-beat-bpm");
+    this.relayProgress = document.querySelector("#hud-relay-progress");
+    this.relayStatus = document.querySelector("#hud-relay-status");
+    this.attempts = document.querySelector("#hud-attempts");
+    this.playerPosition = document.querySelector("#hud-player-position");
+    this.objectivePanel = document.querySelector("#hud-objective");
+    this.objectiveLabel = document.querySelector("#hud-objective-label");
+    this.objectiveTitle = document.querySelector("#hud-objective-title");
+    this.objectiveText = document.querySelector("#hud-objective-text");
+    this.objectiveFill = document.querySelector("#hud-objective-fill");
+    this.objectiveProgress = document.querySelector("#hud-objective-progress");
+    this.notification = document.querySelector("#hud-notification");
+    this.notificationTitle = document.querySelector("#hud-notification-title");
+    this.notificationMessage = document.querySelector("#hud-notification-message");
     this.levelFooterName = document.querySelector("#level-footer-name");
     this.pauseButton = document.querySelector("#pause-button");
     this.pauseLabel = document.querySelector("#pause-label");
@@ -52,6 +68,9 @@ export class GameUI {
     this.levelManager = null;
     this.laneMarkupSignature = "";
     this.laneElements = new Map();
+    this.hudRelayMarkupSignature = "";
+    this.hudRelayElements = new Map();
+    this.lastHudNotificationSignature = "";
 
     this.pauseButton.addEventListener("click", () => this.pauseHandler?.());
     this.resumeButton.addEventListener("click", () => this.pauseHandler?.());
@@ -835,12 +854,102 @@ export class GameUI {
     this.pauseOverlay.hidden = !isPaused;
     this.updateHazardStatus(gameState.getHazardSnapshot());
     this.updateSynchronizationWindowStatus(gameState);
+    this.updateHud(gameState.getHudSnapshot());
     this.updateExpeditionResult(gameState);
     this.updateTutorialHint(gameState);
 
     if (!this.chronographPanel.hidden) {
       this.renderChronographPanel();
     }
+  }
+
+  updateHud(snapshot) {
+      this.levelNumber.textContent =
+        `LEVEL ${String(snapshot.levelNumber).padStart(2, "0")}`;
+      this.levelName.textContent = snapshot.levelName;
+      this.beatPhase.textContent =
+        `${Math.floor(snapshot.beatPhaseDegrees).toString().padStart(3, "0")}°`;
+      this.beatBpm.textContent =
+        `${Math.round(snapshot.beatsPerMinute)} BPM`;
+      this.relayProgress.textContent =
+        `${snapshot.alignedRelayCount}/${snapshot.requiredRelayCount}`;
+      this.renderHudRelayStatus(snapshot.relays);
+      this.attempts.textContent = snapshot.mistakeLimit === null
+        ? "∞"
+        : String(Math.max(0, snapshot.mistakeLimit - snapshot.mistakeCount));
+      this.playerPosition.textContent =
+        `${snapshot.playerPosition.x}% · ${snapshot.playerPosition.y}%`;
+
+      this.objectiveLabel.textContent = snapshot.objective.label;
+      this.objectiveTitle.textContent = snapshot.objective.title;
+      this.objectiveText.textContent = snapshot.objective.text;
+      const progress = Math.max(0, Math.min(1, snapshot.objective.progress));
+      this.objectiveFill.style.transform = `scaleX(${progress})`;
+      this.objectiveProgress.textContent = snapshot.objective.progressText;
+      this.updateHudNotification(snapshot.notification);
+  }
+
+  renderHudRelayStatus(relays) {
+      const signature = relays.map((relay) =>
+        `${relay.id}:${relay.name}`,
+      ).join("|");
+
+      if (signature !== this.hudRelayMarkupSignature) {
+        this.hudRelayMarkupSignature = signature;
+        this.hudRelayElements.clear();
+        this.relayStatus.replaceChildren();
+
+        for (const relay of relays) {
+          const row = document.createElement("div");
+          row.className = "hud__relay";
+          const name = document.createElement("span");
+          name.className = "hud__relay-name";
+          name.textContent = relay.name;
+          const phase = document.createElement("b");
+          phase.className = "hud__relay-phase";
+          const status = document.createElement("span");
+          status.className = "hud__relay-state";
+          row.append(name, phase, status);
+          this.relayStatus.append(row);
+          this.hudRelayElements.set(relay.id, { row, phase, status });
+        }
+      }
+
+      for (const relay of relays) {
+        const elements = this.hudRelayElements.get(relay.id);
+        const signedPhase = relay.phaseOffsetDegrees > 0
+          ? `+${relay.phaseOffsetDegrees}`
+          : relay.phaseOffsetDegrees < 0
+            ? `−${Math.abs(relay.phaseOffsetDegrees)}`
+            : "0";
+        elements.phase.textContent = `${signedPhase}°`;
+        elements.status.textContent = relay.synchronized
+          ? `ALIGNED · ${relay.illuminated ? "LIGHT" : "SHADOW"}`
+          : `OUT · ${relay.illuminated ? "LIGHT" : "SHADOW"}`;
+        elements.row.classList.toggle("is-synchronized", relay.synchronized);
+        elements.row.classList.toggle("is-illuminated", relay.illuminated);
+      }
+  }
+
+  updateHudNotification(notification) {
+      const signature = notification
+        ? `${notification.kind}:${notification.title}:${notification.message}`
+        : "";
+
+      if (signature === this.lastHudNotificationSignature) {
+        return;
+      }
+
+      this.lastHudNotificationSignature = signature;
+      this.notification.hidden = !notification;
+
+      if (!notification) {
+        return;
+      }
+
+      this.notification.dataset.kind = notification.kind;
+      this.notificationTitle.textContent = notification.title;
+      this.notificationMessage.textContent = notification.message;
   }
 
   updateExpeditionResult(gameState) {
