@@ -234,8 +234,21 @@
           <h1 id="level-title" class="level-title">Select an expedition</h1>
           <p class="level-description">Every frontier has a story written beneath the snow.</p>
           <p id="level-progress" class="level-progress" aria-live="polite"></p>
+          <div class="progress-summary" aria-label="Total player progress">
+            <div><span>TOTAL SCORE</span><strong id="total-score">0</strong></div>
+            <div><span>STARS</span><strong id="total-stars">0/15</strong></div>
+            <button id="reset-progress" type="button" data-menu-action="reset-progress">Reset progress</button>
+          </div>
 
           <div id="level-grid" class="level-grid" role="group" aria-label="Available expeditions"></div>
+
+          <section id="statistics-panel" class="statistics-panel" aria-labelledby="statistics-title">
+            <div class="statistics-panel__heading">
+              <div><span>LOCAL EXPEDITION RECORDS</span><h2 id="statistics-title">Chronograph statistics</h2></div>
+              <strong id="statistics-total-score">0 points</strong>
+            </div>
+            <div id="statistics-list" class="statistics-list"></div>
+          </section>
 
           <button id="level-start" class="menu-button menu-button--primary level-start" type="button" data-menu-action="start" disabled>
             <span>Begin Expedition</span><span class="menu-button__arrow" aria-hidden="true">↗</span>

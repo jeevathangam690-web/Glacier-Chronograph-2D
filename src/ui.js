@@ -33,6 +33,10 @@ export class GameUI {
     this.levelScreen = document.querySelector("#level-screen");
     this.levelGrid = document.querySelector("#level-grid");
     this.levelProgress = document.querySelector("#level-progress");
+    this.totalScore = document.querySelector("#total-score");
+    this.totalStars = document.querySelector("#total-stars");
+    this.statisticsTotalScore = document.querySelector("#statistics-total-score");
+    this.statisticsList = document.querySelector("#statistics-list");
     this.levelStartButton = document.querySelector("#level-start");
     this.expeditionResult = document.querySelector("#expedition-result");
     this.resultEyebrow = document.querySelector("#expedition-result-eyebrow");
@@ -718,6 +722,9 @@ export class GameUI {
         this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
         this.setMode("levels");
         break;
+      case "reset-progress":
+        this.requestProgressReset();
+        break;
       default:
         break;
     }
@@ -744,6 +751,11 @@ export class GameUI {
     this.levelProgress.textContent =
       `EXPEDITIONS COMPLETED ${progress.completedCount}/${progress.totalCount} · ` +
       `${progress.unlockedCount}/${progress.totalCount} UNLOCKED`;
+    this.totalScore.textContent = progress.totalScore.toLocaleString();
+    this.totalStars.textContent = `${progress.totalStars}/${progress.maxStars}`;
+    this.statisticsTotalScore.textContent =
+      `${progress.totalScore.toLocaleString()} points`;
+    this.renderStatistics(progress.levels);
     this.levelGrid.replaceChildren();
 
     for (const level of progress.levels) {
@@ -803,6 +815,16 @@ export class GameUI {
         card.append(marker);
       }
 
+      if (level.completed) {
+        const stats = document.createElement("span");
+        stats.className = "level-card__stats";
+        stats.textContent =
+          `${this.formatTime(level.stats.completionTimeSeconds)} · ` +
+          `${level.stats.score.toLocaleString()} pts · ` +
+          `${"★".repeat(level.stats.stars)}${"☆".repeat(3 - level.stats.stars)}`;
+        card.append(stats);
+      }
+
       this.levelGrid.append(card);
     }
 
@@ -816,6 +838,63 @@ export class GameUI {
         `${selectedLevel.name.toUpperCase()} · ${selectedLevel.difficulty.toUpperCase()}`;
     }
   }
+
+    renderStatistics(levels) {
+      this.statisticsList.replaceChildren();
+
+      for (const level of levels) {
+        const row = document.createElement("div");
+        row.className = "statistics-row";
+        row.dataset.completed = String(level.completed);
+        const rank = document.createElement("span");
+        rank.className = "statistics-row__rank";
+        rank.textContent = String(level.number).padStart(2, "0");
+        const name = document.createElement("div");
+        name.className = "statistics-row__name";
+        const title = document.createElement("strong");
+        title.textContent = level.name;
+        const status = document.createElement("span");
+        status.textContent = level.completed
+          ? `${this.formatTime(level.stats.completionTimeSeconds)} · ${level.stats.mistakes} mistakes`
+          : level.unlocked ? "UNLOCKED · NO RECORD" : "LOCKED";
+        name.append(title, status);
+        const score = document.createElement("strong");
+        score.className = "statistics-row__score";
+        score.textContent = level.completed
+          ? level.stats.score.toLocaleString()
+          : "—";
+        const stars = document.createElement("span");
+        stars.className = "statistics-row__stars";
+        stars.textContent = level.completed
+          ? `${"★".repeat(level.stats.stars)}${"☆".repeat(3 - level.stats.stars)}`
+          : "☆☆☆";
+        row.append(rank, name, score, stars);
+        this.statisticsList.append(row);
+      }
+    }
+
+    formatTime(seconds) {
+      if (!Number.isFinite(seconds)) {
+        return "--:--";
+      }
+
+      const totalSeconds = Math.floor(seconds);
+      const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+      const remainder = (totalSeconds % 60).toString().padStart(2, "0");
+      return `${minutes}:${remainder}`;
+    }
+
+    requestProgressReset() {
+      const confirmed = window.confirm(
+        "Reset all expedition progress, unlocked levels, scores and stars?",
+      );
+
+      if (confirmed) {
+        this.levelManager.resetProgress();
+        this.selectedLevelId = this.levelManager.getSnapshot().selectedLevelId;
+        this.renderLevelSelection();
+      }
+    }
 
   openPanel(name, trigger) {
     this.lastPanelTrigger = trigger;
@@ -1044,6 +1123,14 @@ export class GameUI {
         ? `The ${gameState.relayChronograph.synchronizationWindowSeconds}-second window closed before all required relays aligned. Replay to restart the expedition.`
         : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
     this.resultTime.textContent = gameState.chronograph.getDisplayTime();
+    const completionStats = gameState.completionSnapshot?.levels
+      ?.find((entry) => entry.id === gameState.currentLevelId)?.stats;
+    if (isComplete && completionStats) {
+      this.resultMessage.textContent +=
+        ` Score: ${completionStats.score.toLocaleString()} · ` +
+        `${"★".repeat(completionStats.stars)}${"☆".repeat(3 - completionStats.stars)} · ` +
+        `${completionStats.mistakes} mistakes.`;
+    }
     this.resultTimeContainer.hidden = !isComplete;
     this.resultContinue.hidden = !isComplete || !nextLevel || isVictory;
     this.resultContinue.textContent = nextLevel

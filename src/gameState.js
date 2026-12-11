@@ -43,6 +43,7 @@ export class GameStateManager {
     this.completionSnapshot = null;
     this.tutorialGuide = null;
     this.lastMovementSoundTime = 0;
+    this.successfulSynchronizations = 0;
     this.relayChronograph.configure(initialConfiguration);
     this.spotlight?.configure(initialConfiguration.spotlight || {});
   }
@@ -123,7 +124,17 @@ export class GameStateManager {
       return;
     }
 
-    this.completionSnapshot = this.levelManager?.completeLevel(this.currentLevelId) || null;
+    const relaySnapshot = this.relayChronograph.getSnapshot();
+    this.completionSnapshot = this.levelManager?.completeLevel(
+      this.currentLevelId,
+      {
+        completionTimeSeconds: this.chronograph.elapsedSeconds,
+        mistakes: relaySnapshot.mistakeCount,
+        successfulSynchronizations: relaySnapshot.lastResult?.success
+          ? this.successfulSynchronizations
+          : 0,
+      },
+    ) || null;
     this.status = this.currentLevelId === "master-chronograph"
       ? "victory"
       : "completed";
@@ -454,6 +465,10 @@ export class GameStateManager {
 
     this.onSound(result.success ? "relay-success" : "relay-failure");
 
+    if (result.success) {
+      this.successfulSynchronizations += 1;
+    }
+
     if (
       result.success &&
       (!result.masterSequenceActive || result.masterSequenceSatisfied)
@@ -727,6 +742,7 @@ export class GameStateManager {
       ? new TutorialGuide(configuration.tutorial)
       : null;
     this.completionSnapshot = null;
+    this.successfulSynchronizations = 0;
     this.lastMovementSoundTime = this.chronograph.elapsedSeconds;
     this.player.setPosition(this.width * 0.56, this.height * 0.52);
     this.player.target = null;
