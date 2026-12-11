@@ -1852,6 +1852,45 @@ button.level-card:disabled:hover {
   outline-offset: 3px;
 }
 
+.audio-setting {
+  padding: 13px 0;
+  border-top: 1px solid rgb(190 229 234 / 11%);
+}
+
+.audio-setting > div {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.audio-setting b {
+  display: block;
+  color: #e1eff1;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.audio-setting small {
+  display: block;
+  margin-top: 4px;
+  color: #9cb6bd;
+  font-size: 10px;
+}
+
+.audio-setting strong {
+  color: #b8dde0;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.audio-setting input[type="range"] {
+  width: 100%;
+  margin-top: 10px;
+  accent-color: #91d5d5;
+}
+
 .settings-note,
 .credits-note {
   margin: 16px 0 0;

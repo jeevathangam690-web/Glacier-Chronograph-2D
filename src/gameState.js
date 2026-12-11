@@ -12,6 +12,7 @@ export class GameStateManager {
     levelManager,
     relayConfigurations,
     collision,
+    onSound = () => {},
   }) {
     this.controls = controls;
     this.level = level;
@@ -24,6 +25,7 @@ export class GameStateManager {
       relayConfigurations.map((configuration) => [configuration.id, configuration]),
     );
     this.collision = collision;
+    this.onSound = onSound;
     this.status = "paused";
     this.width = 0;
     this.height = 0;
@@ -40,6 +42,7 @@ export class GameStateManager {
     this.exitRequired = false;
     this.completionSnapshot = null;
     this.tutorialGuide = null;
+    this.lastMovementSoundTime = 0;
     this.relayChronograph.configure(initialConfiguration);
     this.spotlight?.configure(initialConfiguration.spotlight || {});
   }
@@ -48,6 +51,8 @@ export class GameStateManager {
     if (this.status !== "running") {
       return;
     }
+
+    const previousBeatCount = this.relayChronograph.getSnapshot().beatCount;
 
     if (this.spotlightEnabled) {
       this.spotlight?.update(deltaTime);
@@ -74,11 +79,26 @@ export class GameStateManager {
     for (const hazardId of blockedHazards) {
       this.hazards?.handleCollision(hazardId);
     }
+    if (this.player.isWalking) {
+      const movementElapsed = this.chronograph.elapsedSeconds -
+        this.lastMovementSoundTime;
+
+      if (movementElapsed >= 0.18) {
+        this.lastMovementSoundTime = this.chronograph.elapsedSeconds;
+        this.onSound("player-movement");
+      }
+    }
     this.chronograph.update(deltaTime);
     this.relayChronograph.update(deltaTime);
+    const currentBeatCount = this.relayChronograph.getSnapshot().beatCount;
+
+    if (currentBeatCount !== previousBeatCount) {
+      this.onSound("master-beat");
+    }
 
     if (this.relayChronograph.isSynchronizationWindowExpired()) {
       this.status = "failed";
+      this.onSound("game-over");
       return;
     }
 
@@ -106,6 +126,7 @@ export class GameStateManager {
 
     this.completionSnapshot = this.levelManager?.completeLevel(this.currentLevelId) || null;
     this.status = "completed";
+    this.onSound("level-complete");
   }
 
   updateTutorialGuide(bridgeActive) {
@@ -421,8 +442,18 @@ export class GameStateManager {
   handleRelayTestResult(result) {
     this.tutorialGuide?.synchronizationTested(result);
 
+    this.onSound(result.success ? "relay-success" : "relay-failure");
+
+    if (
+      result.success &&
+      (!result.masterSequenceActive || result.masterSequenceSatisfied)
+    ) {
+      this.onSound("bridge-activate");
+    }
+
     if (result.limitReached) {
       this.status = "failed";
+      this.onSound("game-over");
     }
   }
 
@@ -660,6 +691,7 @@ export class GameStateManager {
       ? new TutorialGuide(configuration.tutorial)
       : null;
     this.completionSnapshot = null;
+    this.lastMovementSoundTime = this.chronograph.elapsedSeconds;
     this.player.setPosition(this.width * 0.56, this.height * 0.52);
     this.collision.constrainCircle(this.player, this.level.getBounds(this.width, this.height));
     this.status = "running";

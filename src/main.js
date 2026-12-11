@@ -10,6 +10,7 @@ import { RELAY_LEVEL_CONFIGURATIONS } from "./relayConfigurations.js";
 import { Spotlight } from "./spotlight.js";
 import { HazardSystem } from "./hazards.js";
 import { LevelManager } from "./levelManager.js";
+import { AudioManager } from "./audioManager.js";
 
 const canvas = document.querySelector("#game-canvas");
 
@@ -24,12 +25,14 @@ const chronograph = new Chronograph();
 const relayChronograph = new RelayChronograph(RELAY_LEVEL_CONFIGURATIONS[0]);
 const spotlight = new Spotlight(RELAY_LEVEL_CONFIGURATIONS[0].spotlight);
 const levelManager = new LevelManager(RELAY_LEVEL_CONFIGURATIONS);
+const audioManager = new AudioManager();
+const emitSound = (cue, details = {}) => {
+  window.dispatchEvent(new CustomEvent("glacier:sound", {
+    detail: { cue, ...details },
+  }));
+};
 const hazards = new HazardSystem({
-  onSound: (cue, details) => {
-    window.dispatchEvent(new CustomEvent("glacier:sound", {
-      detail: { cue, ...details },
-    }));
-  },
+  onSound: emitSound,
 });
 const collision = new Collision();
 ui.setRelayChronograph(relayChronograph);
@@ -44,6 +47,7 @@ const gameState = new GameStateManager({
   levelManager,
   relayConfigurations: RELAY_LEVEL_CONFIGURATIONS,
   collision,
+  onSound: emitSound,
 });
 const engine = new GameEngine({ canvas, gameState, ui, level });
 

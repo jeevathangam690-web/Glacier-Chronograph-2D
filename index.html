@@ -268,7 +268,18 @@
             <p class="info-card__intro">Make the frontier feel right for your expedition.</p>
             <label class="setting-row"><span><b>Falling snow</b><small>Show drifting snow across the frontier.</small></span><input id="snow-setting" type="checkbox" checked><span class="setting-toggle" aria-hidden="true"></span></label>
             <label class="setting-row"><span><b>Ambient glow</b><small>Keep the soft polar light effects.</small></span><input id="glow-setting" type="checkbox" checked><span class="setting-toggle" aria-hidden="true"></span></label>
-            <p class="settings-note">Visual settings are saved for this visit.</p>
+            <div class="audio-setting">
+              <div><span><b>Music volume</b><small>Glacier ambience and background score.</small></span><strong id="music-volume-value">35%</strong></div>
+              <label class="sr-only" for="music-volume">Music volume</label>
+              <input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.35">
+            </div>
+            <div class="audio-setting">
+              <div><span><b>Sound effects</b><small>Wind, footsteps, relay and hazard cues.</small></span><strong id="effects-volume-value">55%</strong></div>
+              <label class="sr-only" for="effects-volume">Sound effects volume</label>
+              <input id="effects-volume" type="range" min="0" max="1" step="0.05" value="0.55">
+            </div>
+            <label class="setting-row"><span><b>Mute all audio</b><small>Silence music and all gameplay sounds.</small></span><input id="mute-all" type="checkbox"><span class="setting-toggle" aria-hidden="true"></span></label>
+            <p class="settings-note">Audio preferences are saved on this device. Audio begins after your first interaction.</p>
           </div>
 
           <div class="info-page" data-info-page="credits" hidden>
