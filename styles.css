@@ -473,6 +473,43 @@ a {
   box-shadow: 0 24px 80px rgb(2 12 20 / 40%);
 }
 
+.expedition-result.is-victory {
+  background:
+    radial-gradient(circle at 50% 48%, rgb(94 211 217 / 18%), transparent 36%),
+    rgb(3 15 25 / 82%);
+}
+
+.expedition-result.is-victory .expedition-result__card {
+  border-color: rgb(177 231 226 / 48%);
+  background:
+    linear-gradient(145deg, rgb(18 62 75 / 96%), rgb(5 28 43 / 96%));
+  box-shadow:
+    0 26px 90px rgb(2 12 20 / 55%),
+    0 0 42px rgb(112 238 227 / 18%);
+}
+
+.expedition-result.is-victory .pause-overlay__mark {
+  color: #d9fff7;
+  font-size: 35px;
+  text-shadow: 0 0 24px rgb(132 246 229 / 70%);
+  animation: victory-mark 1.8s ease-in-out infinite alternate;
+}
+
+.expedition-result.is-victory .hud__eyebrow {
+  color: #b9efe6;
+}
+
+.expedition-result.is-victory h2 {
+  font-size: 30px;
+  letter-spacing: 0.04em;
+}
+
+@keyframes victory-mark {
+  to {
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+
 .expedition-result__card h2 {
   margin: 4px 0 8px;
   color: #effbfc;

@@ -139,6 +139,10 @@ export class GameStateManager {
       return this.getFrozenDivideHint();
     }
 
+    if (this.currentLevelId === "master-chronograph") {
+      return this.getMasterChronographHint();
+    }
+
     if (this.currentLevelId !== "split-icefields") {
       return null;
     }
@@ -294,6 +298,96 @@ export class GameStateManager {
       stage: "divide-intro",
       label,
       instruction: `Plan the relay order: ${sequenceLabel}. The spotlight reveals the lanes in that order. Align each relay within ±${snapshot.toleranceDegrees}°, then test before the ${remainingSeconds}s window closes. Four failed tests will restart the sequence.`,
+    };
+  }
+
+  getMasterChronographHint() {
+    const snapshot = this.relayChronograph.getSnapshot();
+    const remainingSeconds = Math.ceil(
+      snapshot.synchronizationWindowRemainingSeconds || 0,
+    );
+    const laneNames = new Map(snapshot.lanes.map((lane) => [lane.id, lane.name]));
+    const initialSequence = snapshot.synchronizationSequence
+      ?.map((laneId) => laneNames.get(laneId))
+      .filter(Boolean) || [];
+    const masterSequence = snapshot.masterSequence || [];
+    const masterSequenceLabel = masterSequence
+      .map((entry) => `${entry.laneName} ${entry.phaseOffsetDegrees > 0 ? "+" : ""}${entry.phaseOffsetDegrees}°`)
+      .join(" → ");
+    const label = "THE MASTER CHRONOGRAPH · FINAL SEQUENCE";
+
+    if (snapshot.bridgeActive) {
+      return {
+        stage: "master-summit",
+        label,
+        instruction: "The final glacier bridge is active. Cross it and reach the summit beacon.",
+      };
+    }
+
+    if (snapshot.masterSequenceActive) {
+      const result = snapshot.lastResult;
+      const violationName = masterSequence.find(
+        (entry) => entry.laneId === result?.masterSequenceViolationLaneId,
+      )?.laneName;
+      const expectedEntry = masterSequence[snapshot.masterSequenceProgress.length];
+
+      if (violationName) {
+        return {
+          stage: "master-sequence",
+          label,
+          instruction: `${violationName} reached the wrong master phase. Expected ${expectedEntry?.laneName} at ${expectedEntry?.phaseOffsetDegrees}°. Reset that relay, then repeat the sequence: ${masterSequenceLabel}.`,
+        };
+      }
+
+      if (snapshot.masterSequenceSatisfied) {
+        return {
+          stage: "master-activating",
+          label,
+          instruction: "The master sequence is complete. The final glacier bridge is activating.",
+        };
+      }
+
+      return {
+        stage: "master-sequence",
+        label,
+        instruction: `Relays activated. Complete the master sequence in order: ${masterSequenceLabel}. Set each lane to its target phase, then test synchronization. ${remainingSeconds}s remain.`,
+      };
+    }
+
+    const result = snapshot.lastResult;
+
+    if (result?.sequenceViolationLaneId) {
+      const violationName = laneNames.get(result.sequenceViolationLaneId);
+      const expectedLaneId = snapshot.synchronizationSequence[
+        result.sequenceProgress.length
+      ];
+
+      return {
+        stage: "master-relays",
+        label,
+        instruction: `${violationName} aligned out of order. Expected ${laneNames.get(expectedLaneId)}. Reset that relay and align the five targets in order: ${initialSequence.join(" → ")}.`,
+      };
+    }
+
+    if (result?.synchronizedCount > 0) {
+      const alignedLanes = result.lanes
+        .filter((lane) => lane.required && lane.synchronized)
+        .map((lane) => lane.name);
+      const remainingLanes = result.lanes
+        .filter((lane) => lane.required && !lane.synchronized)
+        .map((lane) => lane.name);
+
+      return {
+        stage: "master-relays",
+        label,
+        instruction: `${alignedLanes.join(", ")} aligned; ${remainingLanes.join(", ")} remain. Follow ${initialSequence.join(" → ")} and keep all five within ±${snapshot.toleranceDegrees}°. ${remainingSeconds}s remain.`,
+      };
+    }
+
+    return {
+      stage: "master-relays",
+      label,
+      instruction: `Synchronize five staggered relays in order: ${initialSequence.join(" → ")}. The spotlight reveals each lane. Keep all five within ±${snapshot.toleranceDegrees}° before the ${remainingSeconds}s window closes.`,
     };
   }
 

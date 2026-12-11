@@ -224,7 +224,12 @@ export class GlacierLevel {
       rocks,
       bridges,
       hazardZones,
-      crystals: this.getCrystalFormations(width, height, scale),
+      crystals: this.getCrystalFormations(
+        width,
+        height,
+        scale,
+        mapConfiguration.variant,
+      ),
       obstacles,
       closedBridgeObstacles: [...obstacles, ...bridgeBlockers],
     };
@@ -288,6 +293,7 @@ export class GlacierLevel {
     const { x, y } = layout.exit;
     const radius = Math.max(13, layout.scale * 0.022);
     const color = bridgeActive ? "#a5f2d4" : "#c2dfe0";
+    const exitLabel = layout.variant === "master-icefall" ? "SUMMIT" : "EXIT";
 
     context.save();
     context.globalAlpha = bridgeActive ? 1 : 0.5;
@@ -315,7 +321,7 @@ export class GlacierLevel {
     context.font = `700 ${Math.max(8, layout.scale * 0.011)}px Segoe UI, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "top";
-    context.fillText("EXIT", x, y + radius + 4);
+    context.fillText(exitLabel, x, y + radius + 4);
     context.restore();
   }
 
@@ -475,15 +481,16 @@ export class GlacierLevel {
     context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
     context.restore();
 
+    const isMasterIcefall = layout.variant === "master-icefall";
     const ground = context.createLinearGradient(
       bounds.left,
       bounds.top,
       bounds.right,
       bounds.bottom,
     );
-    ground.addColorStop(0, "#85bac4");
-    ground.addColorStop(0.42, "#6599a8");
-    ground.addColorStop(1, "#3e7184");
+    ground.addColorStop(0, isMasterIcefall ? "#9bd2d5" : "#85bac4");
+    ground.addColorStop(0.42, isMasterIcefall ? "#558ca2" : "#6599a8");
+    ground.addColorStop(1, isMasterIcefall ? "#274f70" : "#3e7184");
     context.fillStyle = ground;
     context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
 
@@ -495,7 +502,9 @@ export class GlacierLevel {
       bounds.top + fieldHeight * 0.28,
       scale * 0.72,
     );
-    aurora.addColorStop(0, "rgba(216, 248, 243, 0.28)");
+    aurora.addColorStop(0, isMasterIcefall
+      ? "rgba(190, 255, 239, 0.38)"
+      : "rgba(216, 248, 243, 0.28)");
     aurora.addColorStop(1, "rgba(164, 222, 227, 0)");
     context.fillStyle = aurora;
     context.fillRect(bounds.left, bounds.top, fieldWidth, fieldHeight);
@@ -531,17 +540,30 @@ export class GlacierLevel {
 
   drawSnowDrifts(context, layout) {
     const { bounds, scale } = layout;
-    const drifts = [
-      [0.18, 0.19, 0.14, 0.07],
-      [0.47, 0.16, 0.2, 0.055],
-      [0.84, 0.21, 0.11, 0.08],
-      [0.22, 0.45, 0.16, 0.065],
-      [0.58, 0.46, 0.13, 0.055],
-      [0.87, 0.48, 0.1, 0.065],
-      [0.16, 0.82, 0.13, 0.07],
-      [0.57, 0.83, 0.18, 0.06],
-      [0.83, 0.81, 0.13, 0.075],
-    ];
+    const drifts = layout.variant === "master-icefall"
+      ? [
+        [0.14, 0.17, 0.12, 0.065],
+        [0.47, 0.14, 0.22, 0.06],
+        [0.86, 0.19, 0.1, 0.072],
+        [0.18, 0.44, 0.14, 0.06],
+        [0.54, 0.42, 0.16, 0.06],
+        [0.88, 0.47, 0.1, 0.07],
+        [0.13, 0.81, 0.13, 0.07],
+        [0.42, 0.86, 0.15, 0.06],
+        [0.72, 0.83, 0.18, 0.065],
+        [0.86, 0.78, 0.11, 0.07],
+      ]
+      : [
+        [0.18, 0.19, 0.14, 0.07],
+        [0.47, 0.16, 0.2, 0.055],
+        [0.84, 0.21, 0.11, 0.08],
+        [0.22, 0.45, 0.16, 0.065],
+        [0.58, 0.46, 0.13, 0.055],
+        [0.87, 0.48, 0.1, 0.065],
+        [0.16, 0.82, 0.13, 0.07],
+        [0.57, 0.83, 0.18, 0.06],
+        [0.83, 0.81, 0.13, 0.075],
+      ];
 
     context.save();
 
@@ -845,6 +867,16 @@ export class GlacierLevel {
           [0.86, 0.78, 0.045, 0.046],
           [0.18, 0.57, 0.04, 0.04],
         ]
+      : variant === "master-icefall"
+        ? [
+          [0.12, 0.18, 0.058, 0.046],
+          [0.42, 0.36, 0.05, 0.042],
+          [0.88, 0.18, 0.052, 0.05],
+          [0.86, 0.82, 0.045, 0.046],
+          [0.16, 0.58, 0.04, 0.04],
+          [0.82, 0.58, 0.044, 0.04],
+          [0.52, 0.16, 0.043, 0.04],
+        ]
       : [
         [0.16, 0.22, 0.058, 0.046],
         [0.43, 0.38, 0.05, 0.042],
@@ -911,16 +943,27 @@ export class GlacierLevel {
     }
   }
 
-  getCrystalFormations(width, height, scale) {
+  getCrystalFormations(width, height, scale, variant) {
     const bounds = this.getBounds(width, height);
-    const placements = [
-      [0.29, 0.29, 0.8],
-      [0.61, 0.2, -0.4],
-      [0.91, 0.43, 0.45],
-      [0.24, 0.73, -0.65],
-      [0.67, 0.83, 0.25],
-      [0.39, 0.51, -0.25],
-    ];
+    const placements = variant === "master-icefall"
+      ? [
+        [0.16, 0.3, 0.8],
+        [0.38, 0.22, -0.4],
+        [0.68, 0.18, 0.45],
+        [0.88, 0.4, -0.65],
+        [0.18, 0.72, -0.65],
+        [0.42, 0.84, 0.25],
+        [0.68, 0.72, -0.25],
+        [0.86, 0.72, 0.5],
+      ]
+      : [
+        [0.29, 0.29, 0.8],
+        [0.61, 0.2, -0.4],
+        [0.91, 0.43, 0.45],
+        [0.24, 0.73, -0.65],
+        [0.67, 0.83, 0.25],
+        [0.39, 0.51, -0.25],
+      ];
 
     return placements.map(([x, y, angle], index) => ({
       x: bounds.left + (bounds.right - bounds.left) * x,

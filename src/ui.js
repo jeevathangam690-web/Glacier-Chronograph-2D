@@ -20,6 +20,7 @@ export class GameUI {
     this.resultEyebrow = document.querySelector("#expedition-result-eyebrow");
     this.resultTitle = document.querySelector("#expedition-result-title");
     this.resultMessage = document.querySelector("#expedition-result-message");
+    this.resultMark = document.querySelector("#expedition-result-mark");
     this.resultTime = document.querySelector("#expedition-result-time");
     this.resultTimeContainer = document.querySelector(".expedition-result__time");
     this.resultContinue = document.querySelector("#expedition-continue");
@@ -246,6 +247,7 @@ export class GameUI {
       intensity.toFixed(3),
     );
     this.toleranceRange.value = String(snapshot.toleranceDegrees);
+    this.toleranceRange.step = snapshot.toleranceAdjustable ? "5" : "1";
     this.toleranceRange.disabled = !snapshot.toleranceAdjustable;
     this.toleranceLockNote.hidden = snapshot.toleranceAdjustable;
     document.querySelector("#tolerance-value").textContent = `±${snapshot.toleranceDegrees}°`;
@@ -276,6 +278,10 @@ export class GameUI {
       "divide-sequence",
       "divide-activating",
       "divide-active",
+      "master-relays",
+      "master-sequence",
+      "master-activating",
+      "master-summit",
     ].includes(snapshot?.stage);
     this.chronographTutorialNote.hidden = !showNote;
 
@@ -522,11 +528,40 @@ export class GameUI {
       return;
     }
 
+    if (result.phase === "relay-activation" && result.masterSequenceActive) {
+      feedback.classList.add("is-success");
+      const sequenceLabel = result.masterSequence
+        ?.map((entry) => `${entry.laneName} ${entry.phaseOffsetDegrees > 0 ? "+" : ""}${entry.phaseOffsetDegrees}°`)
+        .join(" → ");
+      feedback.textContent =
+        `All ${result.laneCount} relays are activated. Begin the master sequence: ${sequenceLabel}.`;
+      return;
+    }
+
     if (result.success) {
       feedback.classList.add("is-success");
       feedback.textContent = snapshot.bridgeActive
         ? `All ${result.laneCount} required lanes are aligned. Crevasse bridges are active.`
         : `All ${result.laneCount} required lanes are aligned. Crevasse bridges are activating.`;
+      return;
+    }
+
+    if (result.phase === "master-sequence" && result.masterSequenceViolationLaneId) {
+      feedback.classList.add("is-failure");
+      const violationName = result.masterSequence.find(
+        (entry) => entry.laneId === result.masterSequenceViolationLaneId,
+      )?.laneName;
+      const expectedEntry = result.masterSequence[result.masterSequenceProgress.length];
+      feedback.textContent =
+        `${violationName} reached the wrong master phase. Expected ${expectedEntry?.laneName} at ${expectedEntry?.phaseOffsetDegrees}°. Reset that relay and repeat the sequence.`;
+      return;
+    }
+
+    if (result.phase === "master-sequence") {
+      feedback.classList.add("is-failure");
+      const expectedEntry = result.masterSequence[result.masterSequenceProgress.length];
+      feedback.textContent =
+        `Master sequence incomplete. Next target: ${expectedEntry?.laneName} at ${expectedEntry?.phaseOffsetDegrees}°.`;
       return;
     }
 
@@ -822,14 +857,23 @@ export class GameUI {
     const level = this.levelManager.getLevel(gameState.currentLevelId);
     const nextLevelId = this.levelManager.getNextLevelId(gameState.currentLevelId);
     const nextLevel = nextLevelId ? this.levelManager.getLevel(nextLevelId) : null;
+    const isVictory = isComplete && level.id === "master-chronograph";
+    this.expeditionResult.classList.toggle("is-victory", isVictory);
+    this.resultMark.textContent = isVictory ? "✦" : "✳";
     this.resultEyebrow.textContent = isComplete
-      ? `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
+      ? isVictory
+        ? "MASTER CHRONOGRAPH COMPLETE"
+        : `LEVEL ${String(level.number).padStart(2, "0")} COMPLETE`
       : windowExpired ? "SYNCHRONIZATION WINDOW CLOSED" : "CHRONOGRAPH RESET REQUIRED";
     this.resultTitle.textContent = isComplete
-      ? usesExit ? `${level.name} complete` : "The bridge is active"
+      ? isVictory
+        ? "The summit is yours"
+        : usesExit ? `${level.name} complete` : "The bridge is active"
       : windowExpired ? "The sync window closed" : "Chronograph destabilized";
     this.resultMessage.textContent = isComplete
-      ? isTutorial
+      ? isVictory
+        ? "You synchronized all five relays, completed the master sequence, and crossed the final glacier bridge. Glacier Chronograph is complete."
+        : isTutorial
         ? nextLevel
           ? `You synchronized the Master Relay and reached the exit. ${nextLevel.name} is unlocked.`
           : "You synchronized the Master Relay and reached the exit. All five expeditions are complete."
@@ -845,7 +889,7 @@ export class GameUI {
         : `You used all ${this.relayChronograph.mistakeLimit} synchronization attempts. Replay this level to try again.`;
     this.resultTime.textContent = gameState.chronograph.getDisplayTime();
     this.resultTimeContainer.hidden = !isComplete;
-    this.resultContinue.hidden = !isComplete || !nextLevel;
+    this.resultContinue.hidden = !isComplete || !nextLevel || isVictory;
     this.resultContinue.textContent = nextLevel
       ? `Continue to ${nextLevel.name}`
       : "Expedition complete";

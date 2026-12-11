@@ -35,6 +35,7 @@ function createLevel({
   exitRequired = false,
   synchronizationWindowSeconds = null,
   synchronizationSequence = null,
+  masterSequence = null,
 }) {
   return {
     number,
@@ -54,6 +55,7 @@ function createLevel({
     exitRequired,
     synchronizationWindowSeconds,
     synchronizationSequence,
+    masterSequence,
     requiredLaneIds: lanes.map((lane) => lane.id),
     lanes,
   };
@@ -283,10 +285,20 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
     id: "master-chronograph",
     name: "The Master Chronograph",
     difficulty: "Expert",
-    description: "Synchronize ten relay contacts through blizzards and live cornices to trigger the final bridge.",
+    description: "Synchronize five staggered relays, complete the master sequence, and cross the final glacier bridge.",
     beatPeriodSeconds: 0.55,
     toleranceDegrees: 7,
+    toleranceAdjustable: false,
     mistakeLimit: 3,
+    synchronizationWindowSeconds: 75,
+    synchronizationSequence: ["north", "east", "south", "west", "final"],
+    masterSequence: [
+      { laneId: "north", phaseOffsetDegrees: 45 },
+      { laneId: "east", phaseOffsetDegrees: 90 },
+      { laneId: "south", phaseOffsetDegrees: 135 },
+      { laneId: "west", phaseOffsetDegrees: -135 },
+      { laneId: "final", phaseOffsetDegrees: -45 },
+    ],
     map: {
       variant: "master-icefall",
       bridgeCount: 3,
@@ -297,6 +309,7 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
       upperBridgeY: 0.26,
       fissureWidthFraction: 0.05,
       bridgeWidthFraction: 0.08,
+      exit: { x: 0.5, y: 0.88 },
     },
     spotlight: {
       enabled: true,
@@ -346,26 +359,22 @@ export const RELAY_LEVEL_CONFIGURATIONS = [
         visibilityMultiplier: 0.48,
       },
     },
+    exitRequired: true,
     lanes: [
-      createLane("north", "North assembly", -165, "western-crossing", [
+      createLane("north", "North relay", -165, "western-crossing", [
         { suffix: "a", x: 0.18, y: 0.42 },
-        { suffix: "b", x: 0.21, y: 0.46 },
       ]),
-      createLane("east", "East assembly", 135, "eastern-crossing", [
+      createLane("east", "East relay", 135, "eastern-crossing", [
         { suffix: "a", x: 0.77, y: 0.42 },
-        { suffix: "b", x: 0.8, y: 0.46 },
       ]),
-      createLane("south", "South assembly", 150, "upper-crossing", [
+      createLane("south", "South relay", 150, "upper-crossing", [
         { suffix: "a", x: 0.6, y: 0.22 },
-        { suffix: "b", x: 0.64, y: 0.26 },
       ]),
-      createLane("west", "West assembly", -105, "western-crossing", [
+      createLane("west", "West relay", -105, "western-crossing", [
         { suffix: "a", x: 0.22, y: 0.78 },
-        { suffix: "b", x: 0.26, y: 0.82 },
       ]),
-      createLane("final", "Master assembly", 75, "eastern-crossing", [
+      createLane("final", "Final relay", 75, "eastern-crossing", [
         { suffix: "a", x: 0.72, y: 0.78 },
-        { suffix: "b", x: 0.76, y: 0.82 },
       ]),
     ],
   }),
